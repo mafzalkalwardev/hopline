@@ -1,0 +1,44 @@
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Android / iOS
+android/.gradle/
+android/captures/
+android/local.properties
+android/**/GeneratedPluginRegistrant.java
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/DerivedData/
+
+# Secrets and local env
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Builds and tool output
+dist/
+.next/
+graphify-out/
+
+# Editor and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.swp
+
+# Local databases created by tests
+*.sqlite
+*.sqlite-journal
+test-db/
