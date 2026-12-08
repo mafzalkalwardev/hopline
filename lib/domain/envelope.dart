@@ -52,6 +52,7 @@ class Envelope {
     int? ttl,
     int? hops,
     List<String>? path,
+    Uint8List? payload,
   }) {
     return Envelope(
       version: version,
@@ -62,7 +63,7 @@ class Envelope {
       hops: hops ?? this.hops,
       path: path ?? this.path,
       kind: kind,
-      payload: payload,
+      payload: payload ?? this.payload,
       ackFor: ackFor,
       senderPublicKey: senderPublicKey,
       ephemeralPublicKey: ephemeralPublicKey,

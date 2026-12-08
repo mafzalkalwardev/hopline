@@ -246,6 +246,15 @@ class MeshController extends ChangeNotifier {
           _announce();
         }
       },
+      onAckRefresh: (envelope) {
+        final task = _lock(() => _sendAuthenticatedAck(envelope));
+        _work.add(task);
+        unawaited(
+          task.whenComplete(() {
+            _work.remove(task);
+          }),
+        );
+      },
     );
     final outbox = await _store.loadOutbox();
     router.restoreOutbox(outbox.values.map(Envelope.fromJsonString));
@@ -359,17 +368,57 @@ class MeshController extends ChangeNotifier {
   }
 
   Future<void> _onAck(Envelope envelope) async {
-    final id = envelope.ackFor;
-    if (id == null) {
+    final me = identity;
+    final claimed = envelope.ackFor;
+    final senderKey = envelope.senderPublicKey;
+    if (me == null ||
+        claimed == null ||
+        senderKey == null ||
+        envelope.nonce == null ||
+        envelope.mac == null ||
+        envelope.ephemeralPublicKey == null) {
       return;
     }
-    final current = _message(id);
-    if (current == null) {
+    final current = _message(claimed);
+    if (current == null || current.direction != 'out') {
       return;
     }
-    final updated = current.copy(status: 'delivered');
-    await _store.updateMessage(updated);
-    _replaceMessage(updated);
+    if (!current.chatId.startsWith('dm:')) {
+      return;
+    }
+    final peerId = current.chatId.substring(3);
+    if (envelope.originId != peerId || envelope.destinationId != me.deviceId) {
+      return;
+    }
+    final known = _peer(peerId)?.publicKey;
+    if (known != null && !_same(known, senderKey)) {
+      return;
+    }
+    try {
+      final clear = await _crypto.openUnicast(
+        recipient: await me.keyPair(),
+        sender: SimplePublicKey(senderKey, type: KeyPairType.x25519),
+        messageId: envelope.id,
+        kind: 'ack',
+        originId: envelope.originId,
+        destinationId: envelope.destinationId,
+        sealed: SealedPayload(
+          ephemeralPublicKey: envelope.ephemeralPublicKey,
+          nonce: envelope.nonce!,
+          cipherText: envelope.payload,
+          mac: envelope.mac!,
+        ),
+      );
+      if (utf8.decode(clear) != claimed) {
+        return;
+      }
+      final updated = current.copy(status: 'delivered');
+      await _store.updateMessage(updated);
+      _replaceMessage(updated);
+      _router?.acceptAck(claimed);
+    } on SecretBoxAuthenticationError {
+      return;
+    }
   }
 
   Future<void> _onDm(Envelope envelope) async {
@@ -379,6 +428,12 @@ class MeshController extends ChangeNotifier {
       return;
     }
     if (envelope.destinationId != me.deviceId) {
+      return;
+    }
+    final existing = _message(envelope.id);
+    if (existing != null && existing.status == 'received') {
+      _router?.noteAccepted(envelope.id);
+      await _sendAuthenticatedAck(envelope);
       return;
     }
     final known = _peer(envelope.originId)?.publicKey;
@@ -419,6 +474,8 @@ class MeshController extends ChangeNotifier {
         text: utf8.decode(clear),
         status: 'received',
       );
+      _router?.noteAccepted(envelope.id);
+      await _sendAuthenticatedAck(envelope);
     } on SecretBoxAuthenticationError {
       await _saveIncoming(
         envelope: envelope,
@@ -427,6 +484,35 @@ class MeshController extends ChangeNotifier {
         status: 'undecryptable',
       );
     }
+  }
+
+  Future<void> _sendAuthenticatedAck(Envelope original) async {
+    final me = identity;
+    final router = _router;
+    final senderKey = original.senderPublicKey;
+    if (me == null || router == null || senderKey == null) {
+      return;
+    }
+    final id = _ids();
+    final sealed = await _crypto.sealUnicast(
+      sender: await me.keyPair(),
+      recipient: SimplePublicKey(senderKey, type: KeyPairType.x25519),
+      messageId: id,
+      kind: 'ack',
+      originId: me.deviceId,
+      destinationId: original.originId,
+      plaintext: utf8.encode(original.id),
+    );
+    router.originate(
+      _sealedEnvelope(
+        id: id,
+        destinationId: original.originId,
+        kind: MessageKind.ack,
+        sealed: sealed,
+        sender: me,
+        ackFor: original.id,
+      ),
+    );
   }
 
   Future<void> _onBroadcast(Envelope envelope) async {
@@ -666,6 +752,7 @@ class MeshController extends ChangeNotifier {
     required MessageKind kind,
     required SealedPayload sealed,
     required LocalIdentity sender,
+    String? ackFor,
   }) {
     return Envelope(
       id: id,
@@ -676,6 +763,7 @@ class MeshController extends ChangeNotifier {
       path: [sender.deviceId],
       kind: kind,
       payload: sealed.cipherText,
+      ackFor: ackFor,
       senderPublicKey: kind == MessageKind.broadcast ? null : sender.publicKey,
       ephemeralPublicKey: sealed.ephemeralPublicKey,
       nonce: sealed.nonce,

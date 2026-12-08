@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hopline/domain/envelope.dart';
-import 'package:hopline/protocol/ids.dart';
 import 'package:hopline/protocol/limits.dart';
 import 'package:hopline/transport/mesh_transport.dart';
 
@@ -15,30 +14,31 @@ class MeshRouter {
     required this.localId,
     required this.transport,
     required this.onDeliver,
-    this.initialTtl = ProtocolLimits.defaultTtl,
     this.onSeen,
     this.onOutboxAdded,
     this.onOutboxRemoved,
     this.onRelayAdded,
     this.onRelayRemoved,
     this.onNeighbor,
-    String Function()? ids,
+    this.onAckRefresh,
     Set<String>? seen,
-  }) : _ids = ids ?? newId,
-       _seen = seen ?? <String>{};
+  }) : _seen = seen ?? <String>{},
+       _confirmed = Set<String>.of(seen ?? const <String>{});
 
   final String localId;
   final MeshTransport transport;
   final void Function(Envelope envelope) onDeliver;
-  final int initialTtl;
   final SeenCallback? onSeen;
   final EnvelopeCallback? onOutboxAdded;
   final void Function(String id)? onOutboxRemoved;
   final EnvelopeCallback? onRelayAdded;
   final void Function(String id)? onRelayRemoved;
   final void Function(String deviceId, bool online)? onNeighbor;
-  final String Function() _ids;
+
+  /// A confirmed unicast came back. The session may send another authenticated ack.
+  final void Function(Envelope envelope)? onAckRefresh;
   final Set<String> _seen;
+  final Set<String> _confirmed;
   final List<Envelope> _outbox = [];
   final List<Envelope> _relay = [];
 
@@ -92,6 +92,17 @@ class MeshRouter {
     _flush();
   }
 
+  /// The session decrypted and stored this unicast. Later copies only refresh the ack.
+  void noteAccepted(String messageId) {
+    _confirmed.add(messageId);
+    _markSeen(messageId);
+  }
+
+  /// The seal on an ack opened. Drop the matching outbox row.
+  void acceptAck(String messageId) {
+    _removeOutbox(messageId);
+  }
+
   void _onNeighbor(NeighborEvent event) {
     onNeighbor?.call(event.deviceId, event.online);
     if (event.online) {
@@ -118,10 +129,11 @@ class MeshRouter {
         incoming.path.contains(localId)) {
       return;
     }
+    final localDm =
+        incoming.kind == MessageKind.dm && incoming.destinationId == localId;
     if (_seen.contains(incoming.id)) {
-      if (incoming.kind == MessageKind.dm &&
-          incoming.destinationId == localId) {
-        _sendAck(incoming);
+      if (localDm && _confirmed.contains(incoming.id)) {
+        onAckRefresh?.call(incoming);
         return;
       }
       // A retry keeps the same id. Relays must still carry it or a lost
@@ -138,7 +150,12 @@ class MeshRouter {
       }
       return;
     }
-    _markSeen(incoming.id);
+    // A unicast for this phone is marked seen only after the session
+    // decrypts it. A damaged copy must not block the sender's retry,
+    // and it must not be acknowledged.
+    if (!localDm) {
+      _markSeen(incoming.id);
+    }
     final env = incoming.copyWith(
       ttl: incoming.ttl - 1,
       hops: incoming.hops + 1,
@@ -146,33 +163,11 @@ class MeshRouter {
     );
     final forMe = env.destinationId == null || env.destinationId == localId;
     if (forMe) {
-      if (env.kind == MessageKind.ack && env.ackFor != null) {
-        _removeOutbox(env.ackFor!);
-      }
       onDeliver(env);
-    }
-    if (env.kind == MessageKind.dm && env.destinationId == localId) {
-      _sendAck(incoming);
     }
     if (env.destinationId != localId && env.ttl > 0) {
       _flood(env, except: from);
     }
-  }
-
-  void _sendAck(Envelope original) {
-    final ack = Envelope(
-      id: _ids(),
-      originId: localId,
-      destinationId: original.originId,
-      ttl: initialTtl,
-      hops: 0,
-      path: [localId],
-      kind: MessageKind.ack,
-      payload: Uint8List(0),
-      ackFor: original.id,
-    );
-    _markSeen(ack.id);
-    _flood(ack);
   }
 
   void _flood(Envelope envelope, {String? except}) {

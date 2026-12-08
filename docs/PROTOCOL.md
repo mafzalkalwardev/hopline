@@ -34,11 +34,11 @@ Default initial TTL is 6.
 On receive:
 
 1. Drop `v` other than 1, a negative TTL, or a path longer than 16.
-2. If `id` was seen: do not deliver again. If this node is the unicast destination, send the ack again and stop. Otherwise, if TTL is still above 1, forward the decremented copy so a retry of the same id can cross relays. Path members are skipped, which keeps the extra copies bounded by TTL.
+2. If `id` was seen: do not deliver again. A unicast this phone has already decrypted may refresh its authenticated ack. A unicast this phone has not decrypted is not marked seen, so a later copy can still be opened. Otherwise, if TTL is still above 1, forward the decremented copy so a retry of the same id can cross relays. Path members are skipped, which keeps the extra copies bounded by TTL.
 3. Mark `id` seen.
 4. Set `hops = hops + 1`, append this device id to `path`, set `ttl = ttl - 1`.
 5. If `dest` is null or this device, deliver upward.
-6. If `kind` is `dm` and `dest` is this device, originate an `ack`.
+6. If `kind` is `dm` and `dest` is this device, the session decrypts the payload. Only after that plaintext is stored does the phone originate an `ack`. The ack is itself a sealed unicast to the original sender. Its plaintext is the original message id. A cleartext ack, or a seal that does not open, leaves the sender's outbox in place.
 7. If `dest` is some other device, or `dest` is null, and the TTL after the decrement is still greater than 0, forward the updated envelope to every current neighbor who is not the previous hop and not already on the path.
 8. If a forward has nowhere to go, put that updated envelope on the relay queue. When any neighbor appears, flush the queue once.
 
@@ -79,7 +79,7 @@ Broadcast:
 
 `announce` is cleartext JSON: `displayName` and base64 `publicKey`. It is how a node learns someone it cannot see directly. Public keys are public. Announces are not authenticated beyond "the radio delivered this JSON".
 
-`ack` payload is the cleartext id being confirmed. Relays can see which message id was acknowledged.
+`ack` carries `ackFor` in the clear so a relay can see which message id was named, and a sealed body that only the original sender can open. The sender ignores the ack unless the seal opens under the recipient's stored public key and the plaintext is that same message id. A damaged unicast is not acknowledged, and its id is not marked seen, so the sender's retry of the same id can still be read.
 
 ## Directory
 

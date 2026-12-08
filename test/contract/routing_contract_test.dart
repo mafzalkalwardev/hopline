@@ -8,7 +8,7 @@ import 'package:hopline/transport/mesh_transport.dart';
 import 'package:hopline/transport/sim_network.dart';
 
 void main() {
-  test('five-node line delivers a unicast and the ack', () {
+  test('five-node line delivers a unicast', () {
     final lab = _Lab(const ['A', 'B', 'C', 'D', 'E']);
     lab.line();
     final origin = lab.node('A');
@@ -23,11 +23,7 @@ void main() {
     expect(message.hops, 4);
     expect(message.path, ['A', 'B', 'C', 'D', 'E']);
     expect(utf8.decode(message.payload), 'hello');
-    expect(origin.router.outbox, isEmpty);
-    expect(
-      origin.delivered.where((e) => e.kind == MessageKind.ack && e.ackFor == 'm1'),
-      hasLength(1),
-    );
+    expect(origin.router.outbox, hasLength(1));
   });
 
   test('ttl 3 on a four-link line stops before the far end', () {
@@ -75,24 +71,29 @@ void main() {
     expect(lab.node('C').delivered.where((e) => e.id == 'loop'), hasLength(1));
   });
 
-  test('a lost ack is repaired by a retry without a second visible copy', () {
-    final lab = _Lab(const ['A', 'B', 'C', 'D', 'E']);
-    lab.network.dropOnce = (bytes) {
-      final envelope = Envelope.decode(bytes);
-      return envelope.kind == MessageKind.ack;
-    };
-    lab.line();
+  test('a cleartext ack does not clear the outbox', () {
+    final lab = _Lab(const ['A', 'B']);
+    lab.network.link('A', 'B');
     final origin = lab.node('A');
-    final dest = lab.node('E');
     origin.router.originate(
-      _dm(id: 'm2', from: 'A', to: 'E', ttl: 6),
+      _dm(id: 'm2', from: 'A', to: 'B', ttl: 2),
       awaitAck: true,
     );
-    expect(dest.delivered.where((e) => e.kind == MessageKind.dm), hasLength(1));
+    lab.node('B').router.originate(
+      Envelope(
+        id: 'ack-clear',
+        originId: 'B',
+        destinationId: 'A',
+        ttl: 2,
+        hops: 0,
+        path: const ['B'],
+        kind: MessageKind.ack,
+        payload: Uint8List(0),
+        ackFor: 'm2',
+      ),
+    );
     expect(origin.router.outbox, hasLength(1));
-
-    origin.router.retryPending();
-    expect(dest.delivered.where((e) => e.kind == MessageKind.dm), hasLength(1));
+    origin.router.acceptAck('m2');
     expect(origin.router.outbox, isEmpty);
   });
 
@@ -160,7 +161,6 @@ class _Node {
       transport: transport,
       seen: seen,
       onDeliver: delivered.add,
-      initialTtl: 6,
     );
     router.start();
   }

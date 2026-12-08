@@ -10,7 +10,7 @@ A relay does not get the unicast plaintext. The payload is AES-GCM ciphertext. O
 
 A relay that previously received the sender's broadcast key can read that sender's broadcasts. Broadcast confidentiality is "members who were sent the key", not "the air gap". Any member can share the key further. There is no rotation in this version.
 
-Acks name the message id in the clear. A relay learns that a delivery was confirmed, not the text.
+An ack names the message id in the clear, so a relay learns that someone claimed a delivery. The ack body is sealed to the original sender. A forged ack that does not open under the recipient's key does not clear the outbox and does not mark the chat row delivered.
 
 ## What the radio and the operating system learn
 

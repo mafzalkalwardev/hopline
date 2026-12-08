@@ -11,6 +11,10 @@ class SimNetwork {
   bool Function(Uint8List bytes)? dropOnce;
   bool _dropped = false;
 
+  /// Return a replacement frame once, or null to leave the frame alone.
+  Uint8List? Function(Uint8List bytes)? rewriteOnce;
+  bool _rewritten = false;
+
   InMemoryTransport open(String deviceId) {
     final existing = _nodes[deviceId];
     if (existing != null) {
@@ -47,7 +51,15 @@ class SimNetwork {
       _dropped = true;
       return;
     }
-    _nodes[to]?.receive(from, bytes);
+    var outgoing = bytes;
+    if (!_rewritten && rewriteOnce != null) {
+      final replaced = rewriteOnce!(bytes);
+      if (replaced != null) {
+        _rewritten = true;
+        outgoing = replaced;
+      }
+    }
+    _nodes[to]?.receive(from, outgoing);
   }
 }
 

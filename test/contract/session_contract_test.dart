@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hopline/domain/envelope.dart';
 import 'package:hopline/domain/peer.dart';
 import 'package:hopline/permissions/mesh_permissions.dart';
 import 'package:hopline/protocol/limits.dart';
+import 'package:hopline/routing/mesh_router.dart';
 import 'package:hopline/session/mesh_controller.dart';
 import 'package:hopline/storage/memory_message_store.dart';
 import 'package:hopline/transport/sim_network.dart';
@@ -101,6 +105,77 @@ void main() {
     network.link(adaId, beaId);
     await _quiet([ada, bea]);
     expect(bea.messages.single.text, 'queued');
+    expect(ada.messages.single.status, 'delivered');
+  });
+
+  test('a forged cleartext ack does not mark the message delivered', () async {
+    final network = SimNetwork();
+    final ada = await _phone(network, 'Ada');
+    final bea = await _phone(network, 'Bea');
+    final adaId = ada.identity!.deviceId;
+    final beaId = bea.identity!.deviceId;
+    final rogue = MeshRouter(
+      localId: 'rogue',
+      transport: network.open('rogue'),
+      onDeliver: (_) {},
+    );
+    rogue.start();
+    network.link(adaId, beaId);
+    await _quiet([ada, bea]);
+    network.unlink(adaId, beaId);
+    await _quiet([ada, bea]);
+
+    expect(await ada.sendText(ProtocolLimits.dmChat(beaId), 'secret'), isNull);
+    final id = ada.messages.single.id;
+    expect(ada.messages.single.status, 'pending');
+
+    network.link('rogue', adaId);
+    rogue.originate(
+      Envelope(
+        id: 'forged-ack',
+        originId: beaId,
+        destinationId: adaId,
+        ttl: 4,
+        hops: 0,
+        path: const ['rogue'],
+        kind: MessageKind.ack,
+        payload: Uint8List(0),
+        ackFor: id,
+      ),
+    );
+    await _quiet([ada, bea]);
+    expect(ada.messages.single.status, 'pending');
+    expect(bea.messages, isEmpty);
+  });
+
+  test('a damaged ciphertext is not acknowledged and a retry still delivers', () async {
+    final network = SimNetwork();
+    network.rewriteOnce = (bytes) {
+      final envelope = Envelope.decode(bytes);
+      if (envelope.kind != MessageKind.dm || envelope.payload.isEmpty) {
+        return null;
+      }
+      final flipped = Uint8List.fromList(envelope.payload);
+      flipped[0] ^= 0xff;
+      return envelope.copyWith(payload: flipped).encode();
+    };
+    final ada = await _phone(network, 'Ada');
+    final bea = await _phone(network, 'Bea');
+    final adaId = ada.identity!.deviceId;
+    final beaId = bea.identity!.deviceId;
+    network.link(adaId, beaId);
+    await _quiet([ada, bea]);
+
+    expect(await ada.sendText(ProtocolLimits.dmChat(beaId), 'intact'), isNull);
+    await _quiet([ada, bea]);
+    expect(ada.messages.single.status, 'pending');
+    expect(bea.messages.single.status, 'undecryptable');
+
+    network.unlink(adaId, beaId);
+    network.link(adaId, beaId);
+    await _quiet([ada, bea]);
+    expect(bea.messages.single.text, 'intact');
+    expect(bea.messages.single.status, 'received');
     expect(ada.messages.single.status, 'delivered');
   });
 }
