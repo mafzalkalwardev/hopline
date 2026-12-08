@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:hopline/domain/envelope.dart';
 import 'package:hopline/domain/peer.dart';
 import 'package:hopline/permissions/mesh_permissions.dart';
@@ -106,6 +107,30 @@ void main() {
     await _quiet([ada, bea]);
     expect(bea.messages.single.text, 'queued');
     expect(ada.messages.single.status, 'delivered');
+  });
+
+  test('a picture is delivered over a relay and stays unreadable there', () async {
+    final network = SimNetwork();
+    final ada = await _phone(network, 'Ada');
+    final ray = await _phone(network, 'Ray');
+    final bea = await _phone(network, 'Bea');
+    final adaId = ada.identity!.deviceId;
+    final rayId = ray.identity!.deviceId;
+    final beaId = bea.identity!.deviceId;
+    network.link(adaId, rayId);
+    network.link(rayId, beaId);
+    await _quiet([ada, ray, bea]);
+    final jpeg = Uint8List.fromList(
+      img.encodeJpg(img.Image(width: 16, height: 12)),
+    );
+    expect(await ada.sendImage(ProtocolLimits.dmChat(beaId), jpeg), isNull);
+    await _quiet([ada, ray, bea]);
+    final received = bea.messages.where((message) => message.kind == 'image');
+    expect(received, hasLength(1));
+    expect(received.single.imageBytes, isNotNull);
+    expect(received.single.status, 'received');
+    expect(ada.messages.single.status, 'delivered');
+    expect(ray.messages.where((message) => message.kind == 'image'), isEmpty);
   });
 
   test('a forged cleartext ack does not mark the message delivered', () async {

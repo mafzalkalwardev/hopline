@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
@@ -8,10 +9,12 @@ import 'package:hopline/crypto/hopline_crypto.dart';
 import 'package:hopline/crypto/identity.dart';
 import 'package:hopline/domain/chat_message.dart';
 import 'package:hopline/domain/envelope.dart';
+import 'package:hopline/images/image_transfer.dart';
 import 'package:hopline/domain/peer.dart';
 import 'package:hopline/permissions/mesh_permissions.dart';
 import 'package:hopline/protocol/ids.dart';
 import 'package:hopline/protocol/limits.dart';
+import 'package:hopline/radio/mesh_platform.dart';
 import 'package:hopline/routing/mesh_router.dart';
 import 'package:hopline/storage/message_store.dart';
 import 'package:hopline/transport/mesh_transport.dart';
@@ -29,7 +32,7 @@ class MeshController extends ChangeNotifier {
     HoplineCrypto? crypto,
     String Function()? ids,
     this.autoWrap = true,
-  }) : _permissions = permissions ?? const AndroidMeshPermissions(),
+  }) : _permissions = permissions ?? AndroidMeshPermissions(),
        _crypto = crypto ?? HoplineCrypto(),
        _ids = ids ?? newId;
 
@@ -48,6 +51,26 @@ class MeshController extends ChangeNotifier {
   List<PeerRecord> peers = [];
   String radioMessage = 'Starting Hopline.';
   String? fingerprint;
+  bool bluetoothOn = true;
+  bool locationOn = true;
+  bool backgroundRelay = true;
+  bool serviceRunning = false;
+  Timer? _radioTimer;
+  final Map<String, List<Uint8List?>> _imageParts = {};
+  final Map<String, Envelope> _lastImageEnvelope = {};
+
+  String? get hardwareBanner {
+    if (!bluetoothOn && !locationOn) {
+      return 'Bluetooth and location are off. Nearby phones cannot see this handset.';
+    }
+    if (!bluetoothOn) {
+      return 'Bluetooth is off. Turn it on to find nearby phones.';
+    }
+    if (!locationOn) {
+      return 'Location services are off. Nearby drops the link until location is on.';
+    }
+    return null;
+  }
 
   MeshRouter? _router;
   MeshTransport? _transport;
@@ -93,7 +116,135 @@ class MeshController extends ChangeNotifier {
     }
     identity = current.renamed(rawName.trim());
     await _store.saveIdentity(identity!);
+    await _transport?.setDisplayName(identity!.displayName);
     _announce();
+    _notify();
+    return null;
+  }
+
+  Future<void> promptEnableBluetooth() => MeshPlatform.requestEnableBluetooth();
+
+  Future<void> promptEnableLocation() => MeshPlatform.requestEnableLocation();
+
+  Future<void> setBackgroundRelay(bool enabled) async {
+    backgroundRelay = enabled;
+    if (enabled) {
+      await MeshPlatform.startMeshService();
+    } else {
+      await MeshPlatform.stopMeshService();
+    }
+    serviceRunning = await MeshPlatform.serviceRunning();
+    _notify();
+  }
+
+  Future<String?> sendImage(String chatId, Uint8List raw) async {
+    final me = identity;
+    final router = _router;
+    if (me == null || router == null) {
+      return 'Finish setup before sending.';
+    }
+    final jpeg = ImageTransfer.compress(raw);
+    if (jpeg == null) {
+      return 'That picture is too large to hop. Try a smaller one.';
+    }
+    final id = _ids();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final String? peerId = chatId == ProtocolLimits.broadcastChat
+        ? null
+        : chatId.startsWith('dm:')
+        ? chatId.substring(3)
+        : null;
+    if (peerId == null && chatId != ProtocolLimits.broadcastChat) {
+      return 'Unknown chat.';
+    }
+    Uint8List? peerKey;
+    if (peerId != null) {
+      peerKey = _peer(peerId)?.publicKey;
+      if (peerKey == null) {
+        return 'That phone has not announced a key yet.';
+      }
+    }
+    final SealedPayload sealed;
+    if (peerId == null) {
+      sealed = await _crypto.sealBroadcast(
+        broadcastKey: me.broadcastSecret,
+        messageId: id,
+        originId: me.deviceId,
+        plaintext: jpeg,
+      );
+    } else {
+      sealed = await _crypto.sealUnicast(
+        sender: await me.keyPair(),
+        recipient: SimplePublicKey(peerKey!, type: KeyPairType.x25519),
+        messageId: id,
+        kind: 'image',
+        originId: me.deviceId,
+        destinationId: peerId,
+        plaintext: jpeg,
+      );
+    }
+    final parts = ImageTransfer.split(ImageTransfer.pack(sealed));
+    final message = ChatMessage(
+      id: id,
+      chatId: chatId,
+      originId: me.deviceId,
+      text: 'Picture',
+      createdAtMillis: now,
+      status: 'pending',
+      direction: 'out',
+      hopCount: 0,
+      path: [me.deviceId],
+      kind: MessageKind.image.name,
+      imageBytes: jpeg,
+      chunkDone: 0,
+      chunkTotal: parts.length,
+    );
+    await _store.saveMessage(message);
+    messages = [...messages, message];
+    _notify();
+    try {
+      for (var index = 0; index < parts.length; index++) {
+        router.originate(
+          Envelope(
+            id: '$id#$index',
+            originId: me.deviceId,
+            destinationId: peerId,
+            ttl: ProtocolLimits.defaultTtl,
+            hops: 0,
+            path: [me.deviceId],
+            kind: MessageKind.image,
+            payload: parts[index],
+            senderPublicKey: me.publicKey,
+            imageId: id,
+            chunkIndex: index,
+            chunkCount: parts.length,
+          ),
+        );
+        final current = _message(id);
+        if (current != null) {
+          final updated = current.copy(chunkDone: index + 1);
+          await _store.updateMessage(updated);
+          _replaceMessage(updated);
+        }
+      }
+    } on MeshSendException {
+      final current = _message(id);
+      if (current != null) {
+        final updated = current.copy(status: 'failed');
+        await _store.updateMessage(updated);
+        _replaceMessage(updated);
+      }
+      _notify();
+      return 'The picture did not leave this phone.';
+    }
+    final current = _message(id);
+    if (current != null) {
+      final updated = current.copy(
+        status: peerId == null ? 'sent' : 'sent',
+      );
+      await _store.updateMessage(updated);
+      _replaceMessage(updated);
+    }
     _notify();
     return null;
   }
@@ -208,6 +359,7 @@ class MeshController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _radioTimer?.cancel();
     unawaited(_transport?.stop());
     super.dispose();
   }
@@ -271,8 +423,46 @@ class MeshController extends ChangeNotifier {
       await transport.start();
     } on MeshSendException catch (error) {
       radioMessage = error.message;
+      _announce();
+      return;
+    }
+    await _refreshHardware();
+    if (!bluetoothOn) {
+      await promptEnableBluetooth();
+    }
+    if (!locationOn) {
+      await promptEnableLocation();
+    }
+    _watchHardware();
+    if (backgroundRelay) {
+      await MeshPlatform.startMeshService();
+      serviceRunning = true;
     }
     _announce();
+  }
+
+  Future<void> _refreshHardware() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    bluetoothOn = await MeshPlatform.bluetoothEnabled();
+    locationOn = await MeshPlatform.locationEnabled();
+    final running = await MeshPlatform.serviceRunning();
+    if (serviceRunning && !running) {
+      backgroundRelay = false;
+    }
+    serviceRunning = running;
+    _notify();
+  }
+
+  void _watchHardware() {
+    _radioTimer?.cancel();
+    if (!Platform.isAndroid) {
+      return;
+    }
+    _radioTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      unawaited(_refreshHardware());
+    });
   }
 
   void _announce() {
@@ -331,6 +521,8 @@ class MeshController extends ChangeNotifier {
         await _onBroadcast(envelope);
       case MessageKind.keywrap:
         await _onKeywrap(envelope);
+      case MessageKind.image:
+        await _onImage(envelope);
     }
     _notify();
   }
@@ -594,9 +786,176 @@ class MeshController extends ChangeNotifier {
       _broadcastKeys[envelope.originId] = key;
       await _store.saveBroadcastKey(envelope.originId, key);
       await _retryHeld();
+      for (final pending in _lastImageEnvelope.values.toList()) {
+        await _onImage(pending);
+      }
     } on SecretBoxAuthenticationError {
       return;
     }
+  }
+
+  Future<void> _onImage(Envelope envelope) async {
+    final imageId = envelope.imageId;
+    final total = envelope.chunkCount;
+    final index = envelope.chunkIndex;
+    if (imageId == null || total <= 0 || index < 0 || index >= total) {
+      return;
+    }
+    _lastImageEnvelope[imageId] = envelope;
+    final slots = _imageParts.putIfAbsent(
+      imageId,
+      () => List<Uint8List?>.filled(total, null),
+    );
+    if (slots.length != total) {
+      return;
+    }
+    slots[index] = envelope.payload;
+    final done = slots.whereType<Uint8List>().length;
+    final chatId = envelope.destinationId == null
+        ? ProtocolLimits.broadcastChat
+        : ProtocolLimits.dmChat(envelope.originId);
+    if (done < total) {
+      await _upsertImage(
+        id: imageId,
+        chatId: chatId,
+        originId: envelope.originId,
+        status: 'pending',
+        direction: 'in',
+        hops: envelope.hops,
+        path: envelope.path,
+        chunkDone: done,
+        chunkTotal: total,
+      );
+      return;
+    }
+    try {
+      final sealed = ImageTransfer.unpack(
+        ImageTransfer.join(slots.cast<Uint8List>()),
+      );
+      final Uint8List jpeg;
+      if (envelope.destinationId == null) {
+        final ownerKey = envelope.originId == identity?.deviceId
+            ? identity!.broadcastKey
+            : _broadcastKeys[envelope.originId];
+        if (ownerKey == null) {
+          await _upsertImage(
+            id: imageId,
+            chatId: chatId,
+            originId: envelope.originId,
+            status: 'pending',
+            direction: 'in',
+            hops: envelope.hops,
+            path: envelope.path,
+            chunkDone: done,
+            chunkTotal: total,
+            text: 'Waiting for the channel key.',
+          );
+          return;
+        }
+        jpeg = await _crypto.openBroadcast(
+          broadcastKey: SecretKey(ownerKey),
+          messageId: imageId,
+          originId: envelope.originId,
+          sealed: sealed,
+        );
+      } else {
+        final me = identity;
+        final senderKey = envelope.senderPublicKey;
+        if (me == null || senderKey == null) {
+          return;
+        }
+        jpeg = await _crypto.openUnicast(
+          recipient: await me.keyPair(),
+          sender: SimplePublicKey(senderKey, type: KeyPairType.x25519),
+          messageId: imageId,
+          kind: 'image',
+          originId: envelope.originId,
+          destinationId: envelope.destinationId,
+          sealed: sealed,
+        );
+      }
+      await _upsertImage(
+        id: imageId,
+        chatId: chatId,
+        originId: envelope.originId,
+        status: 'received',
+        direction: 'in',
+        hops: envelope.hops,
+        path: envelope.path,
+        chunkDone: total,
+        chunkTotal: total,
+        imageBytes: jpeg,
+        text: 'Picture',
+      );
+      _imageParts.remove(imageId);
+      _lastImageEnvelope.remove(imageId);
+      if (envelope.destinationId != null && envelope.senderPublicKey != null) {
+        await _sendAuthenticatedAck(
+          Envelope(
+            id: imageId,
+            originId: envelope.originId,
+            destinationId: identity!.deviceId,
+            ttl: ProtocolLimits.defaultTtl,
+            hops: 0,
+            path: [identity!.deviceId],
+            kind: MessageKind.image,
+            payload: Uint8List(0),
+            senderPublicKey: envelope.senderPublicKey,
+          ),
+        );
+      }
+    } on SecretBoxAuthenticationError {
+      for (var i = 0; i < total; i++) {
+        _router?.forgetSeen('$imageId#$i');
+      }
+      _imageParts.remove(imageId);
+      _lastImageEnvelope.remove(imageId);
+      await _upsertImage(
+        id: imageId,
+        chatId: chatId,
+        originId: envelope.originId,
+        status: 'failed',
+        direction: 'in',
+        hops: envelope.hops,
+        path: envelope.path,
+        chunkDone: done,
+        chunkTotal: total,
+        text: 'Cannot read this picture.',
+      );
+    }
+  }
+
+  Future<void> _upsertImage({
+    required String id,
+    required String chatId,
+    required String originId,
+    required String status,
+    required String direction,
+    required int hops,
+    required List<String> path,
+    required int chunkDone,
+    required int chunkTotal,
+    Uint8List? imageBytes,
+    String text = 'Picture',
+  }) async {
+    final existing = _message(id);
+    final message = ChatMessage(
+      id: id,
+      chatId: chatId,
+      originId: originId,
+      text: text,
+      createdAtMillis: existing?.createdAtMillis ?? DateTime.now().millisecondsSinceEpoch,
+      status: status,
+      direction: direction,
+      hopCount: hops,
+      path: path,
+      kind: MessageKind.image.name,
+      imageBytes: imageBytes ?? existing?.imageBytes,
+      chunkDone: chunkDone,
+      chunkTotal: chunkTotal,
+    );
+    await _store.updateMessage(message);
+    _replaceMessage(message);
   }
 
   Future<void> _retryHeld() async {

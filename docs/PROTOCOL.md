@@ -15,7 +15,7 @@ Version 1 JSON, UTF-8.
 | `ttl` | Remaining link traversals allowed, including the next one |
 | `hops` | Links already traversed |
 | `path` | Device ids that have held the envelope, origin first |
-| `kind` | `dm`, `broadcast`, `ack`, `announce`, `keywrap` |
+| `kind` | `dm`, `broadcast`, `ack`, `announce`, `keywrap`, `image` |
 | `ackFor` | Present on `ack`. The unicast id being confirmed |
 | `payload` | Base64. Ciphertext, or cleartext JSON for `announce` and `ack` |
 | `senderPub` | Base64 X25519 public key on `dm` and `keywrap`. First key seen for an origin wins |
@@ -76,6 +76,8 @@ Broadcast:
 - A `broadcast` payload is AES-256-GCM under the sender's broadcast key. Associated data is `v1|broadcast|id|origin|`.
 - Receivers keep every wrapped key by owner id. The owner is the envelope origin.
 - If the key has not arrived yet, the ciphertext is kept and opened when the wrap shows up.
+
+`image` is a JPEG encrypted like a text note, then split into 12 KB chunks. The envelope fields `imageId`, `chunk`, and `chunks` reassemble it. The cap and the permission rules are in `docs/IMAGES.md`.
 
 `announce` is cleartext JSON: `displayName` and base64 `publicKey`. It is how a node learns someone it cannot see directly. Public keys are public. Announces are not authenticated beyond "the radio delivered this JSON".
 

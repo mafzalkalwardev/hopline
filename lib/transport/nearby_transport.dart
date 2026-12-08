@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:nearby_connections/nearby_connections.dart';
 
 import 'package:hopline/protocol/limits.dart';
+import 'package:hopline/transport/connection_policy.dart';
 import 'package:hopline/transport/mesh_transport.dart';
 import 'package:hopline/transport/transport_frame.dart';
 
@@ -18,11 +19,14 @@ class NearbyMeshTransport implements MeshTransport {
     required this.deviceId,
     required this.displayName,
     NearbyClient? client,
-  }) : _client = client ?? PluginNearbyClient();
+    bool Function()? isAndroid,
+  }) : _client = client ?? PluginNearbyClient(),
+       _isAndroid = isAndroid ?? (() => Platform.isAndroid);
 
   final String deviceId;
-  final String displayName;
+  String displayName;
   final NearbyClient _client;
+  final bool Function() _isAndroid;
   final Map<String, String> _endpointToDevice = {};
   final Map<String, String> _deviceToEndpoint = {};
   final Set<String> _pending = {};
@@ -48,7 +52,7 @@ class NearbyMeshTransport implements MeshTransport {
     if (_started) {
       return;
     }
-    if (!Platform.isAndroid) {
+    if (!_isAndroid()) {
       throw MeshSendException(
         'Nearby Connections is an Android radio. This device cannot join the mesh.',
       );
@@ -74,6 +78,37 @@ class NearbyMeshTransport implements MeshTransport {
       );
     }
     _started = true;
+  }
+
+  @override
+  Future<void> setDisplayName(String name) async {
+    displayName = name;
+    if (!_started) {
+      return;
+    }
+    await _client.stopAdvertising();
+    await _client.stopDiscovery();
+    final advertised = await _client.startAdvertising(
+      displayName: displayName,
+      onConnectionInitiated: (id, info) {
+        unawaited(_onInitiated(id, info));
+      },
+      onConnectionResult: _onResult,
+      onDisconnected: _onDisconnected,
+    );
+    final discovering = await _client.startDiscovery(
+      displayName: displayName,
+      onEndpointFound: (id, endpointName, serviceId) {
+        unawaited(_onFound(id, endpointName, serviceId));
+      },
+      onEndpointLost: _onLost,
+    );
+    if (!advertised || !discovering) {
+      _started = false;
+      throw MeshSendException(
+        'Nearby Connections did not restart under the new name.',
+      );
+    }
   }
 
   @override
@@ -103,6 +138,12 @@ class NearbyMeshTransport implements MeshTransport {
   Future<void> _onFound(String endpointId, String name, String serviceId) async {
     if (_pending.contains(endpointId) ||
         _endpointToDevice.containsKey(endpointId)) {
+      return;
+    }
+    if (!shouldRequestNearbyConnection(
+      localName: displayName,
+      remoteName: name,
+    )) {
       return;
     }
     _pending.add(endpointId);
@@ -209,6 +250,10 @@ abstract class NearbyClient {
 
   Future<void> sendBytes(String endpointId, Uint8List bytes);
 
+  Future<void> stopAdvertising();
+
+  Future<void> stopDiscovery();
+
   Future<void> stopAll();
 }
 
@@ -280,6 +325,16 @@ class PluginNearbyClient implements NearbyClient {
   @override
   Future<void> sendBytes(String endpointId, Uint8List bytes) {
     return _nearby.sendBytesPayload(endpointId, bytes);
+  }
+
+  @override
+  Future<void> stopAdvertising() {
+    return _nearby.stopAdvertising();
+  }
+
+  @override
+  Future<void> stopDiscovery() {
+    return _nearby.stopDiscovery();
   }
 
   @override

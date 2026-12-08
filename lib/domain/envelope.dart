@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:hopline/protocol/limits.dart';
 
-enum MessageKind { dm, broadcast, ack, announce, keywrap }
+enum MessageKind { dm, broadcast, ack, announce, keywrap, image }
 
 MessageKind messageKindFromName(String name) {
   for (final kind in MessageKind.values) {
@@ -31,6 +31,9 @@ class Envelope {
     this.ephemeralPublicKey,
     this.nonce,
     this.mac,
+    this.imageId,
+    this.chunkIndex = 0,
+    this.chunkCount = 0,
   });
 
   final int version;
@@ -47,6 +50,9 @@ class Envelope {
   final Uint8List? ephemeralPublicKey;
   final Uint8List? nonce;
   final Uint8List? mac;
+  final String? imageId;
+  final int chunkIndex;
+  final int chunkCount;
 
   Envelope copyWith({
     int? ttl,
@@ -69,6 +75,9 @@ class Envelope {
       ephemeralPublicKey: ephemeralPublicKey,
       nonce: nonce,
       mac: mac,
+      imageId: imageId,
+      chunkIndex: chunkIndex,
+      chunkCount: chunkCount,
     );
   }
 
@@ -92,6 +101,9 @@ class Envelope {
           : base64Encode(ephemeralPublicKey!),
       'nonce': nonce == null ? null : base64Encode(nonce!),
       'mac': mac == null ? null : base64Encode(mac!),
+      'imageId': imageId,
+      'chunk': chunkIndex,
+      'chunks': chunkCount,
     };
   }
 
@@ -127,6 +139,9 @@ class Envelope {
       ephemeralPublicKey: _optionalB64(json['ephPub']),
       nonce: _optionalB64(json['nonce']),
       mac: _optionalB64(json['mac']),
+      imageId: json['imageId'] as String?,
+      chunkIndex: json['chunk'] as int? ?? 0,
+      chunkCount: json['chunks'] as int? ?? 0,
     );
   }
 

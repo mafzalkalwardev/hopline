@@ -103,6 +103,9 @@ class InMemoryTransport implements MeshTransport {
   }
 
   @override
+  Future<void> setDisplayName(String name) async {}
+
+  @override
   Future<void> start() async {}
 
   @override

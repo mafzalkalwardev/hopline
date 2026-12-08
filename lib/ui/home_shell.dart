@@ -34,7 +34,33 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
       ),
-      body: pages[_index],
+      body: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) {
+          final banner = widget.controller.hardwareBanner;
+          return Column(
+            children: [
+              if (banner != null)
+                MaterialBanner(
+                  content: Text(banner),
+                  actions: [
+                    if (!widget.controller.bluetoothOn)
+                      TextButton(
+                        onPressed: widget.controller.promptEnableBluetooth,
+                        child: const Text('Turn on Bluetooth'),
+                      ),
+                    if (!widget.controller.locationOn)
+                      TextButton(
+                        onPressed: widget.controller.promptEnableLocation,
+                        child: const Text('Turn on location'),
+                      ),
+                  ],
+                ),
+              Expanded(child: pages[_index]),
+            ],
+          );
+        },
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),

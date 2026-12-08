@@ -103,6 +103,14 @@ class MeshRouter {
     _removeOutbox(messageId);
   }
 
+  /// A damaged copy should not block the sender's retry of the same id.
+  void forgetSeen(String messageId) {
+    if (_confirmed.contains(messageId)) {
+      return;
+    }
+    _seen.remove(messageId);
+  }
+
   void _onNeighbor(NeighborEvent event) {
     onNeighbor?.call(event.deviceId, event.online);
     if (event.online) {

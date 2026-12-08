@@ -26,7 +26,8 @@ Hopline is an offline chat app for students at Air University who still need to 
 - Encrypt payloads with X25519 and AES-GCM. Relays can read the envelope, not the 1:1 text.
 - Keep chats, the outbox, and seen ids in SQLite and retry when a peer returns.
 - Show chats, a thread, a mesh list, and settings in light and dark Material 3.
-- Ask for the Bluetooth, location, and nearby-device permissions each Android version requires.
+- Ask for the Bluetooth, location, and nearby-device permissions each Android version requires. The nearby Wi-Fi warning applies only on Android 13 and newer.
+- Send a picture from the gallery or the camera. It is resized, encrypted, and hopped in small chunks. See `docs/IMAGES.md`.
 
 ## Who made it
 
@@ -89,6 +90,8 @@ make build
 ```
 
 `make test` runs `flutter test`. `make lint` runs `flutter analyze`. `make build` writes `build/app/outputs/flutter-apk/app-debug.apk`. `make dev` runs `flutter run`.
+
+Debug builds, including the GitHub Actions APK, are signed with the committed debug keystore `android/debug.keystore`. The password is `android` and the alias is `hoplinedebug`. It is a public debug key so one debug APK can install over the last. It is not a release key.
 
 ## How to try it on phones
 

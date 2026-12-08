@@ -29,5 +29,8 @@ abstract class MeshTransport {
 
   Future<void> stop();
 
+  /// Restart discovery under a new name. The default keeps the current name.
+  Future<void> setDisplayName(String name) async {}
+
   Future<void> send(String neighborDeviceId, Uint8List bytes);
 }

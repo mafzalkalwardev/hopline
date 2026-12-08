@@ -45,7 +45,7 @@ That runs `flutter analyze`.
 make build
 ```
 
-That builds `build/app/outputs/flutter-apk/app-debug.apk`.
+That builds `build/app/outputs/flutter-apk/app-debug.apk`. Debug builds are signed with `android/debug.keystore` (alias `hoplinedebug`, password `android`) so a new debug APK installs over the previous one. That keystore is only for debug builds.
 
 Install on a phone with USB debugging:
 

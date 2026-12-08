@@ -168,7 +168,11 @@ class _ChatIndex extends StatelessWidget {
           ? 'One note for everyone in the mesh.'
           : 'No messages yet.';
     }
-    return mine.last.text;
+    final last = mine.last;
+    if (last.kind == 'image') {
+      return 'Picture';
+    }
+    return last.text;
   }
 }
 

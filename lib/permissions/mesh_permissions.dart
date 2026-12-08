@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:permission_handler/permission_handler.dart';
 
+import 'package:hopline/permissions/permission_plan.dart';
+import 'package:hopline/radio/mesh_platform.dart';
+
 class PermissionOutcome {
   const PermissionOutcome({required this.granted, required this.message});
 
@@ -24,25 +27,29 @@ class AllowPermissions implements MeshPermissions {
   }
 }
 
+typedef PermissionRequester =
+    Future<Map<Permission, PermissionStatus>> Function(List<Permission> permissions);
+
 class AndroidMeshPermissions implements MeshPermissions {
-  const AndroidMeshPermissions();
+  AndroidMeshPermissions({this.sdkInt, this.requester});
+
+  /// Injected in tests. Production reads the device SDK.
+  final int? sdkInt;
+  final PermissionRequester? requester;
 
   @override
   Future<PermissionOutcome> request() async {
-    if (!Platform.isAndroid) {
+    if (!Platform.isAndroid && sdkInt == null) {
       return const PermissionOutcome(
         granted: false,
         message:
             'Nearby Connections is an Android radio. iOS keeps chats on this phone and does not join the mesh.',
       );
     }
-    final statuses = await [
-      Permission.bluetoothScan,
-      Permission.bluetoothConnect,
-      Permission.bluetoothAdvertise,
-      Permission.locationWhenInUse,
-      Permission.nearbyWifiDevices,
-    ].request();
+    final sdk = sdkInt ?? await MeshPlatform.sdkInt();
+    final statuses = await (requester ?? _requestDefault)(
+      meshPermissionsForSdk(sdk),
+    );
     final bluetoothOk =
         _ok(statuses[Permission.bluetoothScan]) &&
         _ok(statuses[Permission.bluetoothConnect]) &&
@@ -55,15 +62,19 @@ class AndroidMeshPermissions implements MeshPermissions {
             'Hopline needs Bluetooth and location permission to find nearby phones. Turn location services on as well, or Nearby drops the link.',
       );
     }
-    final wifi = statuses[Permission.nearbyWifiDevices];
-    final wifiNote = wifi == null || _ok(wifi)
-        ? ''
-        : ' Nearby Wi-Fi permission was not granted, so Wi-Fi Direct may stay off.';
+    final wifiGranted = _ok(statuses[Permission.nearbyWifiDevices]);
     return PermissionOutcome(
       granted: true,
-      message: 'Looking for nearby phones.$wifiNote',
+      message:
+          'Looking for nearby phones.${nearbyWifiWarning(sdkInt: sdk, granted: wifiGranted)}',
     );
   }
+}
+
+Future<Map<Permission, PermissionStatus>> _requestDefault(
+  List<Permission> permissions,
+) {
+  return permissions.request();
 }
 
 bool _ok(PermissionStatus? status) {

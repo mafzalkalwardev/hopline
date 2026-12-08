@@ -6,6 +6,10 @@ abstract final class ProtocolLimits {
   static const int maxEnvelopeBytes = 28 * 1024;
   static const int maxNameLength = 24;
   static const int maxTextLength = 2000;
+  static const int maxImageEdge = 1024;
+  static const int maxImageBytes = 96 * 1024;
+  static const int imageChunkBytes = 12 * 1024;
+  static const int nearbyWifiSdk = 33;
   static const String serviceId = 'com.hopline.mesh';
   static const String broadcastChat = 'broadcast';
   static const String dmInfo = 'hopline-dm-v1';

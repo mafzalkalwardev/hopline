@@ -80,6 +80,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Keep relaying in the background'),
+              subtitle: const Text(
+                'A notification stays up so Android keeps the mesh alive when the screen is off.',
+              ),
+              value: widget.controller.backgroundRelay,
+              onChanged: (value) {
+                widget.controller.setBackgroundRelay(value);
+              },
+            ),
+            const SizedBox(height: 8),
             Text(widget.controller.radioMessage),
             const SizedBox(height: 12),
             Text(

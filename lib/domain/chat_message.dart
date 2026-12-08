@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -11,6 +13,9 @@ class ChatMessage {
     required this.path,
     required this.kind,
     this.sealedJson,
+    this.imageBytes,
+    this.chunkDone = 0,
+    this.chunkTotal = 0,
   });
 
   final String id;
@@ -24,8 +29,18 @@ class ChatMessage {
   final List<String> path;
   final String kind;
   final String? sealedJson;
+  final Uint8List? imageBytes;
+  final int chunkDone;
+  final int chunkTotal;
 
-  ChatMessage copy({String? text, String? status, String? sealedJson}) {
+  ChatMessage copy({
+    String? text,
+    String? status,
+    String? sealedJson,
+    Uint8List? imageBytes,
+    int? chunkDone,
+    int? chunkTotal,
+  }) {
     return ChatMessage(
       id: id,
       chatId: chatId,
@@ -38,6 +53,9 @@ class ChatMessage {
       path: path,
       kind: kind,
       sealedJson: sealedJson ?? this.sealedJson,
+      imageBytes: imageBytes ?? this.imageBytes,
+      chunkDone: chunkDone ?? this.chunkDone,
+      chunkTotal: chunkTotal ?? this.chunkTotal,
     );
   }
 }

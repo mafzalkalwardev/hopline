@@ -40,6 +40,8 @@ dependencies:
   path: ^1.9.1
   permission_handler: ^13.1.1
   nearby_connections: ^4.3.0
+  image: ^4.13.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

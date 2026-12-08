@@ -17,7 +17,12 @@ class SqliteMessageStore implements MessageStore {
   static Future<SqliteMessageStore> openFile(String path) async {
     final db = await openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE messages ADD COLUMN image_blob BLOB');
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
 CREATE TABLE identity (
@@ -51,7 +56,8 @@ CREATE TABLE messages (
   hop_count INTEGER NOT NULL,
   path_json TEXT NOT NULL,
   kind TEXT NOT NULL,
-  sealed_json TEXT
+  sealed_json TEXT,
+  image_blob BLOB
 )''');
         await db.execute(
           'CREATE INDEX messages_chat ON messages (chat_id, created_at)',
@@ -135,6 +141,7 @@ CREATE TABLE broadcast_keys (
       'path_json': jsonEncode(message.path),
       'kind': message.kind,
       'sealed_json': message.sealedJson,
+      'image_blob': message.imageBytes,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
@@ -261,6 +268,7 @@ CREATE TABLE broadcast_keys (
       path: _path(row['path_json']! as String),
       kind: row['kind']! as String,
       sealedJson: row['sealed_json'] as String?,
+      imageBytes: row['image_blob'] == null ? null : _blob(row['image_blob']),
     );
   }
 }
