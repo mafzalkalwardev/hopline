@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hopline/session/mesh_controller.dart';
 import 'package:hopline/ui/chats_screen.dart';
+import 'package:hopline/ui/hopline_mark.dart';
 import 'package:hopline/ui/peers_screen.dart';
 import 'package:hopline/ui/settings_screen.dart';
 
@@ -24,7 +25,16 @@ class _HomeShellState extends State<HomeShell> {
       SettingsScreen(controller: widget.controller),
     ];
     return Scaffold(
-      body: SafeArea(child: pages[_index]),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            HoplineMark(size: 32),
+            SizedBox(width: 10),
+            Text('Hopline'),
+          ],
+        ),
+      ),
+      body: pages[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),

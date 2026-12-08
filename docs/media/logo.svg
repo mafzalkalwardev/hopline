@@ -1,6 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Hopline logo">
-  <rect width="128" height="128" rx="24" fill="#F3EFE4"/>
-  <path d="M34 78 C34 46 94 46 94 78" fill="none" stroke="#E2A10A" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="34" cy="78" r="8" fill="#1B3A2F"/>
-  <circle cx="94" cy="78" r="8" fill="#1B3A2F"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Hopline">
+  <title>Hopline</title>
+  <desc>An H made of mesh nodes. The crossbar is the hop that carries a message.</desc>
+  <g fill="none" stroke="#E2A10A" stroke-width="7" stroke-linecap="round">
+    <path d="M36 28 V100"/>
+    <path d="M92 28 V100"/>
+    <path d="M36 64 H92"/>
+  </g>
+  <g fill="#F3EFE4" stroke="#1B3A2F" stroke-width="3.5">
+    <circle cx="36" cy="28" r="9"/>
+    <circle cx="36" cy="64" r="9"/>
+    <circle cx="36" cy="100" r="9"/>
+    <circle cx="92" cy="28" r="9"/>
+    <circle cx="92" cy="64" r="9"/>
+    <circle cx="92" cy="100" r="9"/>
+  </g>
 </svg>

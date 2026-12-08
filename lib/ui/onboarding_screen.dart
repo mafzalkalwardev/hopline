@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hopline/session/mesh_controller.dart';
+import 'package:hopline/ui/hopline_mark.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.controller});
@@ -36,6 +37,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            const Center(child: HoplineMark(size: 88)),
+            const SizedBox(height: 16),
             Text(
               'A name for this handset',
               style: Theme.of(context).textTheme.headlineMedium,
