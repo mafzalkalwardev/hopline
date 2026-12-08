@@ -63,10 +63,10 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 
 1. Install the same debug APK on each phone. Turn Bluetooth on. Turn location on. The Nearby plugin drops links when location services are off.
 2. Open Hopline, enter a display name, and allow Bluetooth, location, and nearby-device prompts.
-3. Keep the phones within a few meters with the app in the foreground. Each phone should list the others as direct.
-4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack hops back.
+3. Keep the phones within a few meters. If Bluetooth or location services are off, use the in-app banner to open the system switch. Each phone should list the others as direct. Settings starts a foreground notification that keeps advertising and discovery going with the screen off. Stop it from that notification or from "Keep relaying in the background".
+4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack hops back. A picture uses the same states. The gallery uses the Android photo picker. The camera asks for the camera permission. Caps are in `docs/IMAGES.md`.
 5. Open Broadcast and send a line. Phones that have received the wrapped broadcast key should show the text.
-6. For a relay, walk the middle phone so the ends are not in direct range, or turn off Bluetooth on a direct pair after a third phone has seen both. The mesh view shows hop counts taken from announce paths. This runbook does not claim a distance. If the ends cannot hear each other, the message still needs a path of open apps.
+6. For a relay, walk the middle phone so the ends are not in direct range, or turn off Bluetooth on a direct pair after a third phone has seen both. The mesh view shows hop counts taken from announce paths. This runbook does not claim a distance. If the ends cannot hear each other, the message still needs a path of phones running the mesh.
 
 ## Deploy
 

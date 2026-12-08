@@ -97,8 +97,8 @@ Debug builds, including the GitHub Actions APK, are signed with the committed de
 
 1. Install the same debug APK on two or three Android phones. Turn Bluetooth on. Turn location on. The Nearby plugin drops links when location services are off.
 2. Open Hopline, enter a display name, and allow the Bluetooth, location, and nearby-device prompts.
-3. Keep the phones close, with the app in the foreground. Each phone should list the others as direct.
-4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack comes back.
+3. Keep the phones close. If Bluetooth or location is off, the banner offers the system switch. Each phone should list the others as direct. A notification keeps the mesh up when the screen is off; turn that off from the notification or from Settings, "Keep relaying in the background".
+4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack comes back. A picture from the gallery or the camera follows the same states. Limits are in `docs/IMAGES.md`.
 5. Open Broadcast and send a line. Phones that have received the wrapped broadcast key should show the text.
 6. For a hop, use a third phone and separate the ends until they are no longer direct, while the middle phone still lists both. The mesh screen shows hop counts from announce paths.
 
@@ -112,7 +112,7 @@ This README does not claim a range in meters. Nothing here was measured on hardw
 - Anyone who received a broadcast key can read that sender's broadcasts.
 - There is no forward secrecy against a later copy of the recipient private key.
 - Nearby Connections accepts a request without a pairing tap.
-- Text stays under 2000 characters, and an envelope over 28 KB is refused, under the Nearby byte-payload cap.
+- Text stays under 2000 characters, and an envelope over 28 KB is refused, under the Nearby byte-payload cap. A picture is a JPEG of at most 1024 pixels on the long edge and 96 KB, sent as 12 KB encrypted chunks.
 - The Android transport was not exercised on physical radios in this environment. Routing, crypto, storage, and the screens were.
 
 ## Roadmap
@@ -121,7 +121,6 @@ This README does not claim a range in meters. Nothing here was measured on hardw
 - Broadcast key rotation.
 - A ratchet, or an explicit decision to stay with static keys.
 - An iOS radio that is documented as a separate mesh.
-- A foreground service if a demo must keep relaying with the screen locked.
 
 ## Project discovery
 
@@ -131,7 +130,7 @@ Hopline is an offline chat app for students at Air University who still need to 
 
 ### What can Hopline do?
 
-Hopline stores a display name, device id, and X25519 keypair on the phone, lists peers as direct, relayed, or lost, and carries 1:1 chats plus one broadcast channel. Messages are stored and forwarded with a hop limit, duplicate ids are shown once, and a unicast gets an acknowledgement when the path can carry it. Payloads use X25519 and AES-GCM. Chats and the outbox live in SQLite. The interface is Material 3, with light and dark themes.
+Hopline stores a display name, device id, and X25519 keypair on the phone, lists peers as direct, relayed, or lost, and carries 1:1 chats plus one broadcast channel, including pictures within the size cap in `docs/IMAGES.md`. Messages are stored and forwarded with a hop limit, duplicate ids are shown once, and a unicast gets an acknowledgement when the path can carry it. Payloads use X25519 and AES-GCM. Chats and the outbox live in SQLite. The interface is Material 3, with light and dark themes. A foreground notification can keep the Android mesh advertising while the screen is off.
 
 ### Who is Hopline for?
 
