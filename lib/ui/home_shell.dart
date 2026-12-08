@@ -1,0 +1,54 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:hopline/session/mesh_controller.dart';
+import 'package:hopline/ui/chats_screen.dart';
+import 'package:hopline/ui/peers_screen.dart';
+import 'package:hopline/ui/settings_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.controller});
+
+  final MeshController controller;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      ChatsScreen(controller: widget.controller),
+      PeersScreen(controller: widget.controller),
+      SettingsScreen(controller: widget.controller),
+    ];
+    return Scaffold(
+      body: SafeArea(child: pages[_index]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (index) => setState(() => _index = index),
+        destinations: const [
+          NavigationDestination(
+            key: Key('nav-chats'),
+            icon: Icon(Icons.forum_outlined),
+            selectedIcon: Icon(Icons.forum),
+            label: 'Chats',
+          ),
+          NavigationDestination(
+            key: Key('nav-mesh'),
+            icon: Icon(Icons.route_outlined),
+            selectedIcon: Icon(Icons.route),
+            label: 'Mesh',
+          ),
+          NavigationDestination(
+            key: Key('nav-settings'),
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    );
+  }
+}

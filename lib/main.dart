@@ -1,19 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hopline/session/mesh_controller.dart';
+import 'package:hopline/storage/sqlite_message_store.dart';
+import 'package:hopline/transport/default_transport.dart';
+import 'package:hopline/ui/hopline_app.dart';
 
-/// Replaced by the Material 3 shell in the interface pass.
-void main() {
-  runApp(const HoplinePlaceholder());
-}
-
-class HoplinePlaceholder extends StatelessWidget {
-  const HoplinePlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(
-        body: Center(child: Text('Hopline')),
-      ),
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = await SqliteMessageStore.openDefault();
+  final controller = MeshController(
+    store: store,
+    transportBuilder: defaultTransport,
+  );
+  await controller.bootstrap();
+  runApp(HoplineApp(controller: controller));
 }
