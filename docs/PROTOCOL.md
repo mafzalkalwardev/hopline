@@ -18,6 +18,7 @@ Version 1 JSON, UTF-8.
 | `kind` | `dm`, `broadcast`, `ack`, `announce`, `keywrap` |
 | `ackFor` | Present on `ack`. The unicast id being confirmed |
 | `payload` | Base64. Ciphertext, or cleartext JSON for `announce` and `ack` |
+| `senderPub` | Base64 X25519 public key on `dm` and `keywrap`. First key seen for an origin wins |
 | `ephPub` | Base64 ephemeral X25519 public key for `dm` and `keywrap` |
 | `nonce` | Base64 AES-GCM nonce |
 | `mac` | Base64 AES-GCM tag |
@@ -33,7 +34,7 @@ Default initial TTL is 6.
 On receive:
 
 1. Drop `v` other than 1, a negative TTL, or a path longer than 16.
-2. If `id` was seen: do not deliver again. If this node is the unicast destination, send the ack again. Stop.
+2. If `id` was seen: do not deliver again. If this node is the unicast destination, send the ack again and stop. Otherwise, if TTL is still above 1, forward the decremented copy so a retry of the same id can cross relays. Path members are skipped, which keeps the extra copies bounded by TTL.
 3. Mark `id` seen.
 4. Set `hops = hops + 1`, append this device id to `path`, set `ttl = ttl - 1`.
 5. If `dest` is null or this device, deliver upward.

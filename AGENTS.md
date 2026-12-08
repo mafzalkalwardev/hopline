@@ -1,5 +1,19 @@
 # Agents
 
+## Agent skills
+
+### Issue tracker
+
+GitHub issues in `mafzalkalwardev/hopline`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical five: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
+
 - Read `PROJECT_STATUS.md` and `MEMORY.md` before editing.
 - Query graphify before a broad file search, once `.planning/graphs/graph.json` exists.
 - Keep the theme in `DESIGN.md`. Change it only when the user asks.
