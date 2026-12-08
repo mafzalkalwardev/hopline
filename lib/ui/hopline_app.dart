@@ -18,6 +18,7 @@ class HoplineApp extends StatelessWidget {
           title: 'Hopline',
           theme: HoplineTheme.light(),
           darkTheme: HoplineTheme.dark(),
+          debugShowCheckedModeBanner: false,
           themeMode: themeModeFromName(controller.identity?.themeMode),
           home: !controller.ready
               ? const Scaffold(

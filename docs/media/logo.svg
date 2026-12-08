@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Hopline logo">
+  <rect width="128" height="128" rx="24" fill="#F3EFE4"/>
+  <path d="M34 78 C34 46 94 46 94 78" fill="none" stroke="#E2A10A" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="34" cy="78" r="8" fill="#1B3A2F"/>
+  <circle cx="94" cy="78" r="8" fill="#1B3A2F"/>
+</svg>

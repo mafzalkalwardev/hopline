@@ -9,10 +9,10 @@ live:
 - [x] 2 github done
 - [x] 3 issues done
 - [x] 4 backend done
-- [ ] 5 frontend
-- [ ] 6 review
-- [ ] 7 media
-- [ ] 8 readme
+- [x] 5 frontend done
+- [x] 6 review done
+- [x] 7 media done
+- [x] 8 readme done
 - [ ] 9 ship
 - [ ] 10 closeout
 
@@ -31,4 +31,8 @@ live:
   6. Offline queue retries when a peer returns. Blocked by 2.
   7. Android Nearby transport and permission copy. Blocked by 1. Human confirms on hardware.
   8. Mesh list, light and dark themes, narrow width. Blocked by 2.
-- Phase 4 — in-memory transport, router, crypto, SQLite, and session tests are green. UI is still the placeholder.
+- Phase 4 — in-memory transport, router, crypto, SQLite, and session tests are green.
+- Phase 5 — Material 3 shell at 320, 768, 1024, and 1440. Motion uses Flutter, not GSAP, because GSAP does not drive Flutter widgets.
+- Phase 6 — one pass. Lost peers are asserted. Threat model states that Nearby requests are auto-accepted. `flutter analyze` is clean and `flutter test` passes. No secrets. Radio and permission failures return a sentence. README commands match the Makefile.
+- Phase 7 — logo, Open Graph image, workflow PNG, phone and wide screenshots, and a short `docs/media/demo.mp4` from those frames. Widget tests draw the Ahem squares unless the screenshot test loads the real fonts, so the README images were generated with `--dart-define=screenshots=true`. GIF skipped: the media skill limits GIFs to web projects. Favicon skipped: there is no website to serve one. The square logo is `docs/media/logo.png` and `docs/media/logo.svg`.
+- Phase 8 — README follows the discovery order and includes routing, the phone demo, limits, and the roadmap.

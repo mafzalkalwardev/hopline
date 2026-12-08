@@ -16,6 +16,10 @@ Acks name the message id in the clear. A relay learns that a delivery was confir
 
 Nearby Connections uses Bluetooth and Wi-Fi Direct. The Android stack, and anyone running a sniffer close by, can see that these phones are using Nearby. Hopline does not hide traffic volume or timing.
 
+## Who can attach
+
+The Android transport accepts Nearby connection requests without a tap. A phone running Hopline in radio range can become a direct neighbor. That keeps the course demo moving. It also means a stranger in the room can join the flood and see metadata.
+
 ## Identity
 
 Device ids and X25519 keypairs are generated on the phone. There is no account and no certificate authority. The first announce a node hears for a device id becomes the key it will encrypt to. A phone that shouts a neighbor's display name with its own key gets the traffic. There is no safety number and no QR compare in this version.

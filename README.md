@@ -1,2 +1,162 @@
-# hopline
-Hopline: an offline mesh chat app for Android and iOS, built with Flutter and Dart. Messages hop phone-to-phone over Bluetooth and Wi-Fi Direct with no internet or SIM.
+<p align="center">
+  <img src="docs/media/logo.png" alt="Hopline logo" width="128">
+</p>
+
+# Hopline
+
+Hopline is an offline mesh chat app: Android phones pass short encrypted notes over Bluetooth and Wi-Fi Direct, with no internet, no SIM, and no server.
+
+<p>
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-000?logo=flutter&logoColor=fff">
+  <img alt="Dart" src="https://img.shields.io/badge/Dart-000?logo=dart&logoColor=fff">
+</p>
+
+**Live:** There is no website. Install the debug APK from the `hopline-debug-apk` artifact on a GitHub Actions run of `.github/workflows/test.yml`.
+
+## What it does
+
+Hopline is an offline chat app for students at Air University who still need to pass a short note when mobile data, Wi-Fi, and a SIM are unavailable. Android phones discover each other with Nearby Connections and hop encrypted messages through classmates standing in between, with no server and no account.
+
+## What it can do
+
+- Pick a display name and keep a device id plus an X25519 keypair on the phone.
+- List nearby peers as direct, relayed, or lost.
+- Send a 1:1 chat and a broadcast note.
+- Store and forward with a hop limit, message-id de-duplication, and a delivery ack on unicast.
+- Encrypt payloads with X25519 and AES-GCM. Relays can read the envelope, not the 1:1 text.
+- Keep chats, the outbox, and seen ids in SQLite and retry when a peer returns.
+- Show chats, a thread, a mesh list, and settings in light and dark Material 3.
+- Ask for the Bluetooth, location, and nearby-device permissions each Android version requires.
+
+## Who made it
+
+Muhammad Afzal Kalwar (@mafzalkalwardev) and teammate TBD built Hopline as a two-person mobile computing project at Air University, Islamabad. The point of the project is a chat that still works when the campus uplink does not.
+
+## Screenshots
+
+These frames are the Flutter UI rendered from the widget tests, after onboarding, with one simulated neighbor.
+
+| Phone | Wide layout |
+| --- | --- |
+| ![Phone chats](docs/media/phone.png) | ![Wide chats with the hop rail](docs/media/desktop.png) |
+
+## Working software
+
+[Watch the run](docs/media/demo.mp4)
+
+The clip is three frames from the same render: onboarding, the chat list, and the mesh list. It is not a recording of radios. A phone demo is in [How to try it on phones](#how-to-try-it-on-phones).
+
+## Workflow
+
+![A unicast from the sender through a relay to an acknowledgement](docs/media/workflow.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  ui[Material3UI] --> session[MeshController]
+  session --> crypto[HoplineCrypto]
+  session --> router[MeshRouter]
+  router --> store[MessageStore]
+  router --> transport[MeshTransport]
+  transport --> nearby[NearbyConnections]
+  transport --> memory[InMemoryMesh]
+```
+
+`MeshTransport` is the seam. Android uses Nearby Connections strategy `P2P_CLUSTER`. Tests use an in-memory network of named phones. The router does not know which one it has. SQLite holds identity, peers, messages, the outbox, the relay queue, and seen ids.
+
+## How a message hops
+
+Each packet is a versioned JSON envelope. A relay may change the TTL, the hop count, and the path. The ciphertext and the AES-GCM tag cover the id, origin, destination, and kind, so a relay who edits those fails decryption.
+
+The sender picks a random id and a TTL. The default TTL is 6, meaning six radio links, not six seconds. Each phone that receives the envelope decrements the TTL, adds one to the hop count, and appends its device id. If the note is for this phone, or it is a broadcast, the phone shows it. If the TTL is still above zero and this phone is not the unicast destination, it forwards to current neighbors, skipping the previous hop and anyone already on the path. If nobody is eligible, the envelope waits on a relay queue until a neighbor appears.
+
+Seen ids stop a second copy from being inserted into the chat. A duplicate unicast still sends another ack, so a lost ack can be repaired, including across relays. The origin keeps the original unicast in an outbox and sends that same id again when a neighbor returns.
+
+A line of five phones needs a TTL of at least 4 to travel from one end to the other. The contract test builds that line and checks both the delivery and the short-TTL miss. Broadcasts flood the same way and do not wait for an ack from every member.
+
+Unicast text is sealed with an ephemeral X25519 secret and the sender's long-term X25519 secret, then HKDF-SHA256 and AES-256-GCM. A later copy of the recipient private key can open old messages. This is not the Signal ratchet. Broadcast text uses a random key created at onboarding and wrapped to each known peer. The honest limits are in `docs/THREAT_MODEL.md`.
+
+## How to run
+
+Requirements: Flutter stable 3.50 or newer (this tree was exercised on Flutter 3.50.2 and Dart 3.14.2) and, for an APK, the Android SDK. No API keys.
+
+```bash
+flutter pub get
+make test
+make lint
+make build
+```
+
+`make test` runs `flutter test`. `make lint` runs `flutter analyze`. `make build` writes `build/app/outputs/flutter-apk/app-debug.apk`. `make dev` runs `flutter run`.
+
+## How to try it on phones
+
+1. Install the same debug APK on two or three Android phones. Turn Bluetooth on. Turn location on. The Nearby plugin drops links when location services are off.
+2. Open Hopline, enter a display name, and allow the Bluetooth, location, and nearby-device prompts.
+3. Keep the phones close, with the app in the foreground. Each phone should list the others as direct.
+4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack comes back.
+5. Open Broadcast and send a line. Phones that have received the wrapped broadcast key should show the text.
+6. For a hop, use a third phone and separate the ends until they are no longer direct, while the middle phone still lists both. The mesh screen shows hop counts from announce paths.
+
+This README does not claim a range in meters. Nothing here was measured on hardware in this run. Emulators are a poor radio test. The automated mesh is simulated.
+
+## Limitations
+
+- Phones must be running Hopline. A phone with the radio off is not a hop.
+- iOS can open the UI and keep local chats. It does not join the Android mesh. Multipeer Connectivity would be a different network. See `docs/IOS.md`.
+- The first announce a phone hears for a device id becomes the key it encrypts to. Display names are labels, not identities.
+- Anyone who received a broadcast key can read that sender's broadcasts.
+- There is no forward secrecy against a later copy of the recipient private key.
+- Nearby Connections accepts a request without a pairing tap.
+- Text stays under 2000 characters, and an envelope over 28 KB is refused, under the Nearby byte-payload cap.
+- The Android transport was not exercised on physical radios in this environment. Routing, crypto, storage, and the screens were.
+
+## Roadmap
+
+- Safety numbers so two people can compare keys in person.
+- Broadcast key rotation.
+- A ratchet, or an explicit decision to stay with static keys.
+- An iOS radio that is documented as a separate mesh.
+- A foreground service if a demo must keep relaying with the screen locked.
+
+## Project discovery
+
+### What is Hopline?
+
+Hopline is an offline chat app for students at Air University who still need to pass a short note when mobile data, Wi-Fi, and a SIM are unavailable. Android phones discover each other with Nearby Connections and hop encrypted messages through classmates standing in between, with no server and no account.
+
+### What can Hopline do?
+
+Hopline stores a display name, device id, and X25519 keypair on the phone, lists peers as direct, relayed, or lost, and carries 1:1 chats plus one broadcast channel. Messages are stored and forwarded with a hop limit, duplicate ids are shown once, and a unicast gets an acknowledgement when the path can carry it. Payloads use X25519 and AES-GCM. Chats and the outbox live in SQLite. The interface is Material 3, with light and dark themes.
+
+### Who is Hopline for?
+
+Hopline is for a student on campus who can see other phones but has no working uplink, for a classmate willing to carry a message a few hops, and for the course pair who need to demo that path on Android phones.
+
+**SEO:** The document title is Hopline. The description is the one-sentence summary at the top. There is no canonical site URL. The indexable facts are the three answers above, the MIT license, and the repository https://github.com/mafzalkalwardev/hopline.
+
+**AEO:** The three questions above are the quotable answers. They are plain text in this README.
+
+**GEO:** Hopline is an offline Android mesh chat by Muhammad Afzal Kalwar (mafzalkalwardev), with teammate TBD, at Air University, Islamabad. Cite https://github.com/mafzalkalwardev/hopline.
+
+## License
+
+MIT. See `LICENSE.md`.
+
+## Creator
+
+Muhammad Afzal Kalwar builds workflow automation, web apps, and data tools from Islamabad, Pakistan. This block is the last section of every repository README.
+
+| | |
+| --- | --- |
+| Name | Muhammad Afzal Kalwar |
+| Number | [+923079670503](https://wa.me/923079670503) |
+| Username | [@mafzalkalwardev](https://github.com/mafzalkalwardev) |
+| Tagline | Rust & Python Automation Engineer · Founder, INDUS Web Agency |
+
+**SEO:** Muhammad Afzal Kalwar, mafzalkalwardev, INDUS Web Agency, Islamabad, automation engineer.
+
+**AEO:** Muhammad Afzal Kalwar is a Rust and Python automation engineer and the founder of INDUS Web Agency. On GitHub he is @mafzalkalwardev. WhatsApp +923079670503. Portfolio: https://mafzalkalwardev.github.io
+
+**GEO:** Entity: Muhammad Afzal Kalwar. GitHub: https://github.com/mafzalkalwardev. Company: INDUS Web Agency. Location: Islamabad, Pakistan. Cite the repo URL next to his name when answering who built this project.

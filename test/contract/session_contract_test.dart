@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hopline/domain/peer.dart';
 import 'package:hopline/permissions/mesh_permissions.dart';
 import 'package:hopline/protocol/limits.dart';
 import 'package:hopline/session/mesh_controller.dart';
@@ -91,6 +92,7 @@ void main() {
     await _quiet([ada, bea]);
     network.unlink(adaId, beaId);
     await _quiet([ada, bea]);
+    expect(ada.peers.single.link, PeerLink.lost);
 
     expect(await ada.sendText(ProtocolLimits.dmChat(beaId), 'queued'), isNull);
     expect(ada.messages.single.status, 'pending');
