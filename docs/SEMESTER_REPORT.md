@@ -30,7 +30,7 @@ The project asks for that path to be visible. Users should see who is connected 
 - Automated tests for routing, crypto, storage, and the main screens.
 - A clean analyzer, a passing test suite, and a CI-built debug APK.
 
-We did not accept voice, files, accounts, or a claim about maximum radio range.
+We did not accept voice, accounts, or a claim about maximum radio range. Pictures are a later addition, capped in `docs/IMAGES.md`.
 
 ## 4. Architecture
 

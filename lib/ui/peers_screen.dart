@@ -3,6 +3,7 @@ import 'package:hopline/domain/peer.dart';
 import 'package:hopline/protocol/limits.dart';
 import 'package:hopline/session/mesh_controller.dart';
 import 'package:hopline/ui/chat_screen.dart';
+import 'package:hopline/ui/safety_sheet.dart';
 import 'package:hopline/ui/theme.dart';
 
 class PeersScreen extends StatelessWidget {
@@ -46,13 +47,16 @@ class PeersScreen extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final peer = peers[index];
                           return _PeerTile(
+                            controller: controller,
                             peer: peer,
                             onMessage: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => ChatScreen(
                                     controller: controller,
-                                    chatId: ProtocolLimits.dmChat(peer.deviceId),
+                                    chatId: ProtocolLimits.dmChat(
+                                      peer.deviceId,
+                                    ),
                                     title: peer.displayName,
                                   ),
                                 ),
@@ -71,8 +75,13 @@ class PeersScreen extends StatelessWidget {
 }
 
 class _PeerTile extends StatelessWidget {
-  const _PeerTile({required this.peer, required this.onMessage});
+  const _PeerTile({
+    required this.controller,
+    required this.peer,
+    required this.onMessage,
+  });
 
+  final MeshController controller;
   final PeerRecord peer;
   final VoidCallback onMessage;
 
@@ -95,10 +104,28 @@ class _PeerTile extends StatelessWidget {
       ),
       title: Text(peer.displayName),
       subtitle: Text(label),
-      trailing: IconButton(
-        tooltip: 'Message',
-        onPressed: peer.publicKey == null ? null : onMessage,
-        icon: const Icon(Icons.chat_bubble_outline),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('safety-${peer.deviceId}'),
+            tooltip: 'Safety number',
+            visualDensity: VisualDensity.compact,
+            onPressed: peer.publicKey == null
+                ? null
+                : () => showSafetyNumber(
+                    context,
+                    controller.safetyNumberFor(peer.deviceId),
+                  ),
+            icon: const Icon(Icons.verified_user_outlined),
+          ),
+          IconButton(
+            tooltip: 'Message',
+            visualDensity: VisualDensity.compact,
+            onPressed: peer.publicKey == null ? null : onMessage,
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
+        ],
       ),
     );
   }

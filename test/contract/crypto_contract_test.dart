@@ -121,38 +121,90 @@ void main() {
     );
   });
 
-  test('restored private bytes open a message sealed by the original pair', () async {
-    final alice = await LocalIdentity.generate('Alice');
-    final bob = await LocalIdentity.generate('Bob');
-    final sealed = await crypto.sealUnicast(
-      sender: await alice.keyPair(),
-      recipient: bob.public,
-      messageId: 'm3',
-      kind: 'dm',
-      originId: alice.deviceId,
-      destinationId: bob.deviceId,
-      plaintext: utf8.encode('again'),
-    );
-    final restored = LocalIdentity(
-      deviceId: bob.deviceId,
-      displayName: bob.displayName,
-      publicKey: bob.publicKey,
-      privateKey: bob.privateKey,
-      broadcastKey: bob.broadcastKey,
-      themeMode: 'dark',
-    );
-    final clear = await crypto.openUnicast(
-      recipient: await restored.keyPair(),
-      sender: alice.public,
-      messageId: 'm3',
-      kind: 'dm',
-      originId: alice.deviceId,
-      destinationId: bob.deviceId,
-      sealed: sealed,
-    );
-    expect(utf8.decode(clear), 'again');
-    final again = await restored.keyPair();
-    final pub = await again.extractPublicKey();
-    expect(pub.bytes, bob.publicKey);
-  });
+  test(
+    'restored private bytes open a message sealed by the original pair',
+    () async {
+      final alice = await LocalIdentity.generate('Alice');
+      final bob = await LocalIdentity.generate('Bob');
+      final sealed = await crypto.sealUnicast(
+        sender: await alice.keyPair(),
+        recipient: bob.public,
+        messageId: 'm3',
+        kind: 'dm',
+        originId: alice.deviceId,
+        destinationId: bob.deviceId,
+        plaintext: utf8.encode('again'),
+      );
+      final restored = LocalIdentity(
+        deviceId: bob.deviceId,
+        displayName: bob.displayName,
+        publicKey: bob.publicKey,
+        privateKey: bob.privateKey,
+        broadcastKey: bob.broadcastKey,
+        themeMode: 'dark',
+      );
+      final clear = await crypto.openUnicast(
+        recipient: await restored.keyPair(),
+        sender: alice.public,
+        messageId: 'm3',
+        kind: 'dm',
+        originId: alice.deviceId,
+        destinationId: bob.deviceId,
+        sealed: sealed,
+      );
+      expect(utf8.decode(clear), 'again');
+      final again = await restored.keyPair();
+      final pub = await again.extractPublicKey();
+      expect(pub.bytes, bob.publicKey);
+    },
+  );
+
+  test(
+    'a safety number matches on both sides and changes when a key changes',
+    () async {
+      final alice = await LocalIdentity.generate('Alice');
+      final bob = await LocalIdentity.generate('Bob');
+      final other = await LocalIdentity.generate('Other');
+      final forward = await safetyNumber(alice.publicKey, bob.publicKey);
+      final reverse = await safetyNumber(bob.publicKey, alice.publicKey);
+      expect(forward, reverse);
+      expect(
+        forward,
+        isNot(await safetyNumber(alice.publicKey, other.publicKey)),
+      );
+    },
+  );
+
+  test(
+    'a rotated broadcast key does not open the previous ciphertext',
+    () async {
+      final alice = await LocalIdentity.generate('Alice');
+      final sealed = await crypto.sealBroadcast(
+        broadcastKey: alice.broadcastSecret,
+        messageId: 'b1',
+        originId: alice.deviceId,
+        plaintext: utf8.encode('old channel'),
+      );
+      final next = await AesGcm.with256bits().newSecretKey();
+      final rotated = alice.withBroadcastKey(
+        Uint8List.fromList(await next.extractBytes()),
+      );
+      await expectLater(
+        crypto.openBroadcast(
+          broadcastKey: rotated.broadcastSecret,
+          messageId: 'b1',
+          originId: alice.deviceId,
+          sealed: sealed,
+        ),
+        throwsA(isA<SecretBoxAuthenticationError>()),
+      );
+      final opened = await crypto.openBroadcast(
+        broadcastKey: alice.broadcastSecret,
+        messageId: 'b1',
+        originId: alice.deviceId,
+        sealed: sealed,
+      );
+      expect(utf8.decode(opened), 'old channel');
+    },
+  );
 }

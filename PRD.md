@@ -44,16 +44,16 @@ The implementation stack is Flutter and Dart, as named for the course. Android N
 
 ## Acceptance criteria
 
-- [ ] Onboarding stores a display name, a device id, an X25519 keypair, and a broadcast key only on the device.
-- [ ] Peer list shows direct, relayed, and lost peers.
-- [ ] 1:1 chat and a broadcast channel both deliver on the in-memory mesh.
-- [ ] A line of five nodes delivers a unicast message end to end when TTL is enough, and does not deliver it when TTL is short.
-- [ ] Replayed message ids do not create a second visible copy. A duplicate unicast still refreshes the acknowledgement if the first ack was lost.
-- [ ] Unicast and broadcast payloads are ciphertext on the wire. A relay that is not the destination cannot decrypt a unicast payload.
-- [ ] Threat model states what relays can see, what a first-contact impostor can do, and that this is not a Signal-style ratchet.
-- [ ] Chats, the outbox, and seen ids survive a new store instance. A queued unicast is retried when a neighbor appears.
-- [ ] Widget tests cover onboarding, the chats list, a chat thread, the mesh view, and settings, including light and dark theme and a 320-wide layout.
-- [ ] Android manifest and runtime requests cover Bluetooth, location, and nearby Wi-Fi devices across the SDK ranges the Nearby plugin documents. iOS builds a stub transport and the docs say it does not join the Android mesh.
-- [ ] `flutter analyze` reports no issues and `flutter test` passes.
-- [ ] GitHub Actions runs analyze and test and uploads a debug APK.
-- [ ] README can be quoted on its own: what it is, features, architecture, routing, setup, a two- or three-phone test, limitations, roadmap, credits, MIT license.
+- [x] Onboarding stores a display name, a device id, an X25519 keypair, and a broadcast key only on the device.
+- [x] Peer list shows direct, relayed, and lost peers.
+- [x] 1:1 chat and a broadcast channel both deliver on the in-memory mesh.
+- [x] A line of five nodes delivers a unicast message end to end when TTL is enough, and does not deliver it when TTL is short.
+- [x] Replayed message ids do not create a second visible copy. A duplicate unicast still refreshes the acknowledgement if the first ack was lost.
+- [x] Unicast and broadcast payloads are ciphertext on the wire. A relay that is not the destination cannot decrypt a unicast payload.
+- [x] Threat model states what relays can see, what a first-contact impostor can do, and that this is not a Signal-style ratchet.
+- [x] Chats, the outbox, and seen ids survive a new store instance. A queued unicast is retried when a neighbor appears.
+- [x] Widget tests cover onboarding, the chats list, a chat thread, the mesh view, and settings, including light and dark theme and a 320-wide layout.
+- [x] Android manifest and runtime requests cover Bluetooth, location, and nearby Wi-Fi devices across the SDK ranges the Nearby plugin documents. iOS builds a stub transport and the docs say it does not join the Android mesh.
+- [x] `flutter analyze` reports no issues and `flutter test` passes.
+- [x] GitHub Actions runs analyze and test and uploads a debug APK.
+- [x] README can be quoted on its own: what it is, features, architecture, routing, setup, a two- or three-phone test, limitations, roadmap, credits, MIT license.

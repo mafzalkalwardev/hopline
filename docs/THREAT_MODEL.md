@@ -8,7 +8,7 @@ A relay must read the cleartext envelope to route it. That includes message id, 
 
 A relay does not get the unicast plaintext. The payload is AES-GCM ciphertext. Opening it needs the recipient private key. The contract test checks that a third keypair fails decryption.
 
-A relay that previously received the sender's broadcast key can read that sender's broadcasts. Broadcast confidentiality is "members who were sent the key", not "the air gap". Any member can share the key further. There is no rotation in this version.
+A relay that previously received the sender's broadcast key can read that sender's broadcasts. Broadcast confidentiality is "members who were sent the key", not "the air gap". Any member can share the key further. Settings can rotate the broadcast key and send a new wrap. Phones that miss the wrap cannot read later broadcasts until the wrap arrives. Messages already stored as text stay on the phone.
 
 An ack names the message id in the clear, so a relay learns that someone claimed a delivery. The ack body is sealed to the original sender. A forged ack that does not open under the recipient's key does not clear the outbox and does not mark the chat row delivered.
 
@@ -22,7 +22,7 @@ The Android transport accepts Nearby connection requests without a tap. A phone 
 
 ## Identity
 
-Device ids and X25519 keypairs are generated on the phone. There is no account and no certificate authority. The first announce a node hears for a device id becomes the key it will encrypt to. A phone that shouts a neighbor's display name with its own key gets the traffic. There is no safety number and no QR compare in this version.
+Device ids and X25519 keypairs are generated on the phone. There is no account and no certificate authority. The first announce a node hears for a device id becomes the key it will encrypt to. A phone that shouts a neighbor's display name with its own key gets the traffic. The Mesh screen and a 1:1 chat show a safety number, a hash of the two public keys. Both phones show the same number when each holds the other's real key. Sending does not wait for that comparison.
 
 Display names are labels. They are not authenticated.
 

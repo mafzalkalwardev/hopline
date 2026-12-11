@@ -28,7 +28,10 @@ void main() {
     expect(bea.messages.single.text, 'on my way');
     expect(ada.messages.single.status, 'delivered');
 
-    expect(await ada.sendText(ProtocolLimits.broadcastChat, 'lab door'), isNull);
+    expect(
+      await ada.sendText(ProtocolLimits.broadcastChat, 'lab door'),
+      isNull,
+    );
     await _quiet([ada, bea]);
     expect(
       bea.messages.where((message) => message.text == 'lab door'),
@@ -52,7 +55,10 @@ void main() {
     expect(far.hops, greaterThan(1));
 
     expect(
-      await ada.sendText(ProtocolLimits.dmChat(bea.identity!.deviceId), 'secret'),
+      await ada.sendText(
+        ProtocolLimits.dmChat(bea.identity!.deviceId),
+        'secret',
+      ),
       isNull,
     );
     await _quiet([ada, ray, bea]);
@@ -64,7 +70,10 @@ void main() {
     expect(await ada.sendText(ProtocolLimits.broadcastChat, 'crowd'), isNull);
     await _quiet([ada, ray, bea]);
     expect(ray.messages.single.text, 'crowd');
-    expect(bea.messages.where((message) => message.text == 'crowd'), hasLength(1));
+    expect(
+      bea.messages.where((message) => message.text == 'crowd'),
+      hasLength(1),
+    );
   });
 
   test('a broadcast waits for the channel key, then opens', () async {
@@ -109,29 +118,32 @@ void main() {
     expect(ada.messages.single.status, 'delivered');
   });
 
-  test('a picture is delivered over a relay and stays unreadable there', () async {
-    final network = SimNetwork();
-    final ada = await _phone(network, 'Ada');
-    final ray = await _phone(network, 'Ray');
-    final bea = await _phone(network, 'Bea');
-    final adaId = ada.identity!.deviceId;
-    final rayId = ray.identity!.deviceId;
-    final beaId = bea.identity!.deviceId;
-    network.link(adaId, rayId);
-    network.link(rayId, beaId);
-    await _quiet([ada, ray, bea]);
-    final jpeg = Uint8List.fromList(
-      img.encodeJpg(img.Image(width: 16, height: 12)),
-    );
-    expect(await ada.sendImage(ProtocolLimits.dmChat(beaId), jpeg), isNull);
-    await _quiet([ada, ray, bea]);
-    final received = bea.messages.where((message) => message.kind == 'image');
-    expect(received, hasLength(1));
-    expect(received.single.imageBytes, isNotNull);
-    expect(received.single.status, 'received');
-    expect(ada.messages.single.status, 'delivered');
-    expect(ray.messages.where((message) => message.kind == 'image'), isEmpty);
-  });
+  test(
+    'a picture is delivered over a relay and stays unreadable there',
+    () async {
+      final network = SimNetwork();
+      final ada = await _phone(network, 'Ada');
+      final ray = await _phone(network, 'Ray');
+      final bea = await _phone(network, 'Bea');
+      final adaId = ada.identity!.deviceId;
+      final rayId = ray.identity!.deviceId;
+      final beaId = bea.identity!.deviceId;
+      network.link(adaId, rayId);
+      network.link(rayId, beaId);
+      await _quiet([ada, ray, bea]);
+      final jpeg = Uint8List.fromList(
+        img.encodeJpg(img.Image(width: 16, height: 12)),
+      );
+      expect(await ada.sendImage(ProtocolLimits.dmChat(beaId), jpeg), isNull);
+      await _quiet([ada, ray, bea]);
+      final received = bea.messages.where((message) => message.kind == 'image');
+      expect(received, hasLength(1));
+      expect(received.single.imageBytes, isNotNull);
+      expect(received.single.status, 'received');
+      expect(ada.messages.single.status, 'delivered');
+      expect(ray.messages.where((message) => message.kind == 'image'), isEmpty);
+    },
+  );
 
   test('a forged cleartext ack does not mark the message delivered', () async {
     final network = SimNetwork();
@@ -173,35 +185,63 @@ void main() {
     expect(bea.messages, isEmpty);
   });
 
-  test('a damaged ciphertext is not acknowledged and a retry still delivers', () async {
+  test(
+    'a damaged ciphertext is not acknowledged and a retry still delivers',
+    () async {
+      final network = SimNetwork();
+      network.rewriteOnce = (bytes) {
+        final envelope = Envelope.decode(bytes);
+        if (envelope.kind != MessageKind.dm || envelope.payload.isEmpty) {
+          return null;
+        }
+        final flipped = Uint8List.fromList(envelope.payload);
+        flipped[0] ^= 0xff;
+        return envelope.copyWith(payload: flipped).encode();
+      };
+      final ada = await _phone(network, 'Ada');
+      final bea = await _phone(network, 'Bea');
+      final adaId = ada.identity!.deviceId;
+      final beaId = bea.identity!.deviceId;
+      network.link(adaId, beaId);
+      await _quiet([ada, bea]);
+
+      expect(
+        await ada.sendText(ProtocolLimits.dmChat(beaId), 'intact'),
+        isNull,
+      );
+      await _quiet([ada, bea]);
+      expect(ada.messages.single.status, 'pending');
+      expect(bea.messages.single.status, 'undecryptable');
+
+      network.unlink(adaId, beaId);
+      network.link(adaId, beaId);
+      await _quiet([ada, bea]);
+      expect(bea.messages.single.text, 'intact');
+      expect(bea.messages.single.status, 'received');
+      expect(ada.messages.single.status, 'delivered');
+    },
+  );
+
+  test('both phones share a safety number, and a rotated broadcast key still delivers', () async {
     final network = SimNetwork();
-    network.rewriteOnce = (bytes) {
-      final envelope = Envelope.decode(bytes);
-      if (envelope.kind != MessageKind.dm || envelope.payload.isEmpty) {
-        return null;
-      }
-      final flipped = Uint8List.fromList(envelope.payload);
-      flipped[0] ^= 0xff;
-      return envelope.copyWith(payload: flipped).encode();
-    };
     final ada = await _phone(network, 'Ada');
     final bea = await _phone(network, 'Bea');
-    final adaId = ada.identity!.deviceId;
-    final beaId = bea.identity!.deviceId;
-    network.link(adaId, beaId);
+    network.link(ada.identity!.deviceId, bea.identity!.deviceId);
     await _quiet([ada, bea]);
 
-    expect(await ada.sendText(ProtocolLimits.dmChat(beaId), 'intact'), isNull);
-    await _quiet([ada, bea]);
-    expect(ada.messages.single.status, 'pending');
-    expect(bea.messages.single.status, 'undecryptable');
+    final adaNumber = await ada.safetyNumberFor(bea.identity!.deviceId);
+    final beaNumber = await bea.safetyNumberFor(ada.identity!.deviceId);
+    expect(adaNumber, isNotNull);
+    expect(adaNumber, beaNumber);
 
-    network.unlink(adaId, beaId);
-    network.link(adaId, beaId);
+    expect(await ada.sendText(ProtocolLimits.broadcastChat, 'before'), isNull);
     await _quiet([ada, bea]);
-    expect(bea.messages.single.text, 'intact');
-    expect(bea.messages.single.status, 'received');
-    expect(ada.messages.single.status, 'delivered');
+    expect(await ada.rotateBroadcastKey(), isNull);
+    await _quiet([ada, bea]);
+    expect(await ada.sendText(ProtocolLimits.broadcastChat, 'after'), isNull);
+    await _quiet([ada, bea]);
+    expect(bea.messages.map((message) => message.text), contains('before'));
+    expect(bea.messages.map((message) => message.text), contains('after'));
   });
 }
 

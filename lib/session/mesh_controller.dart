@@ -122,6 +122,36 @@ class MeshController extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> safetyNumberFor(String deviceId) async {
+    final me = identity;
+    final key = _peer(deviceId)?.publicKey;
+    if (me == null || key == null) {
+      return null;
+    }
+    return safetyNumber(me.publicKey, key);
+  }
+
+  Future<String?> rotateBroadcastKey() async {
+    final current = identity;
+    if (current == null || _router == null) {
+      return 'Finish setup before rotating the broadcast key.';
+    }
+    final fresh = await AesGcm.with256bits().newSecretKey();
+    identity = current.withBroadcastKey(
+      Uint8List.fromList(await fresh.extractBytes()),
+    );
+    await _store.saveIdentity(identity!);
+    for (final peer in List<PeerRecord>.from(peers)) {
+      final key = peer.publicKey;
+      if (key == null) {
+        continue;
+      }
+      await _sendKeywrap(peer.deviceId, key);
+    }
+    _notify();
+    return null;
+  }
+
   Future<void> promptEnableBluetooth() => MeshPlatform.requestEnableBluetooth();
 
   Future<void> promptEnableLocation() => MeshPlatform.requestEnableLocation();
@@ -239,9 +269,7 @@ class MeshController extends ChangeNotifier {
     }
     final current = _message(id);
     if (current != null) {
-      final updated = current.copy(
-        status: peerId == null ? 'sent' : 'sent',
-      );
+      final updated = current.copy(status: peerId == null ? 'sent' : 'sent');
       await _store.updateMessage(updated);
       _replaceMessage(updated);
     }
@@ -616,7 +644,10 @@ class MeshController extends ChangeNotifier {
   Future<void> _onDm(Envelope envelope) async {
     final me = identity;
     final senderKey = envelope.senderPublicKey;
-    if (me == null || senderKey == null || envelope.nonce == null || envelope.mac == null) {
+    if (me == null ||
+        senderKey == null ||
+        envelope.nonce == null ||
+        envelope.mac == null) {
       return;
     }
     if (envelope.destinationId != me.deviceId) {
@@ -651,7 +682,8 @@ class MeshController extends ChangeNotifier {
         await _putPeer(
           PeerRecord(
             deviceId: envelope.originId,
-            displayName: _peer(envelope.originId)?.displayName ?? 'Nearby phone',
+            displayName:
+                _peer(envelope.originId)?.displayName ?? 'Nearby phone',
             publicKey: senderKey,
             hops: envelope.hops,
             path: envelope.path,
@@ -944,7 +976,8 @@ class MeshController extends ChangeNotifier {
       chatId: chatId,
       originId: originId,
       text: text,
-      createdAtMillis: existing?.createdAtMillis ?? DateTime.now().millisecondsSinceEpoch,
+      createdAtMillis:
+          existing?.createdAtMillis ?? DateTime.now().millisecondsSinceEpoch,
       status: status,
       direction: direction,
       hopCount: hops,
@@ -960,7 +993,10 @@ class MeshController extends ChangeNotifier {
 
   Future<void> _retryHeld() async {
     final held = messages
-        .where((message) => message.status == 'undecryptable' && message.sealedJson != null)
+        .where(
+          (message) =>
+              message.status == 'undecryptable' && message.sealedJson != null,
+        )
         .toList();
     for (final message in held) {
       await _onBroadcast(Envelope.fromJsonString(message.sealedJson!));
@@ -1071,7 +1107,10 @@ class MeshController extends ChangeNotifier {
 
   Future<void> _putPeer(PeerRecord record) async {
     await _store.savePeer(record);
-    final next = [...peers.where((peer) => peer.deviceId != record.deviceId), record];
+    final next = [
+      ...peers.where((peer) => peer.deviceId != record.deviceId),
+      record,
+    ];
     next.sort((a, b) => a.displayName.compareTo(b.displayName));
     peers = next;
   }

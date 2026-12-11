@@ -58,6 +58,17 @@ class LocalIdentity {
     );
   }
 
+  LocalIdentity withBroadcastKey(Uint8List broadcastKey) {
+    return LocalIdentity(
+      deviceId: deviceId,
+      displayName: displayName,
+      publicKey: publicKey,
+      privateKey: privateKey,
+      broadcastKey: broadcastKey,
+      themeMode: themeMode,
+    );
+  }
+
   Future<SimpleKeyPair> keyPair() {
     return X25519().newKeyPairFromSeed(privateKey);
   }
@@ -79,4 +90,33 @@ Future<String> publicKeyFingerprint(List<int> publicKey) async {
     groups.add(hex.substring(i, i + 4));
   }
   return groups.join(' ');
+}
+
+/// The same string on both phones when each holds the other's real public key.
+/// Key order does not matter. A swapped key produces a different number.
+Future<String> safetyNumber(List<int> left, List<int> right) async {
+  final ordered = _compareBytes(left, right) <= 0
+      ? <int>[...left, ...right]
+      : <int>[...right, ...left];
+  final digest = await Sha256().hash(ordered);
+  final hex = digest.bytes
+      .take(10)
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  final groups = <String>[];
+  for (var i = 0; i < hex.length; i += 4) {
+    groups.add(hex.substring(i, i + 4));
+  }
+  return groups.join(' ');
+}
+
+int _compareBytes(List<int> a, List<int> b) {
+  final length = a.length < b.length ? a.length : b.length;
+  for (var i = 0; i < length; i++) {
+    final delta = a[i] - b[i];
+    if (delta != 0) {
+      return delta;
+    }
+  }
+  return a.length - b.length;
 }

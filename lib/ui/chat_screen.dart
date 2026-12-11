@@ -7,6 +7,7 @@ import 'package:hopline/radio/mesh_platform.dart';
 import 'package:hopline/session/mesh_controller.dart';
 import 'package:hopline/ui/hop_entrance.dart';
 import 'package:hopline/ui/image_view_screen.dart';
+import 'package:hopline/ui/safety_sheet.dart';
 import 'package:hopline/ui/theme.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -40,7 +41,9 @@ class _ChatScreenState extends State<ChatScreen> {
       final camera = await Permission.camera.request();
       if (!camera.isGranted && !camera.isLimited) {
         if (mounted) {
-          setState(() => _error = 'Camera permission is needed to take a photo.');
+          setState(
+            () => _error = 'Camera permission is needed to take a photo.',
+          );
         }
         return;
       }
@@ -81,7 +84,20 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          if (widget.chatId.startsWith('dm:'))
+            IconButton(
+              tooltip: 'Safety number',
+              onPressed: () => showSafetyNumber(
+                context,
+                widget.controller.safetyNumberFor(widget.chatId.substring(3)),
+              ),
+              icon: const Icon(Icons.verified_user_outlined),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.controller,
@@ -172,9 +188,10 @@ class _Bubble extends StatelessWidget {
       'sent' => 'Sent',
       'failed' => 'Failed',
       'undecryptable' => 'Unreadable',
-      _ => message.direction == 'in' && message.hopCount > 0
-          ? '${message.hopCount} hops'
-          : '',
+      _ =>
+        message.direction == 'in' && message.hopCount > 0
+            ? '${message.hopCount} hops'
+            : '',
     };
     return HopEntrance(
       incoming: !mine,
@@ -232,7 +249,8 @@ class _ImageBubble extends StatelessWidget {
       'sent' => 'Sent',
       'delivered' => 'Delivered',
       'failed' => 'Failed',
-      'received' => message.hopCount > 0 ? '${message.hopCount} hops' : 'Received',
+      'received' =>
+        message.hopCount > 0 ? '${message.hopCount} hops' : 'Received',
       _ => message.status,
     };
     return HopEntrance(
@@ -270,7 +288,9 @@ class _ImageBubble extends StatelessWidget {
                   if (busy)
                     Center(
                       child: CircularProgressIndicator(
-                        value: progress != null && progress < 1 ? progress : null,
+                        value: progress != null && progress < 1
+                            ? progress
+                            : null,
                       ),
                     ),
                   Positioned(

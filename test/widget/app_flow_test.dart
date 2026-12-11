@@ -9,13 +9,19 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('onboarding, broadcast, mesh, and dark theme', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final network = SimNetwork();
     final ada = _controller(network);
     await ada.bootstrap();
     await tester.pumpWidget(HoplineApp(controller: ada));
     await tester.pumpAndSettle();
 
+    expect(find.text('Notes that hop when the uplink is down'), findsOneWidget);
     expect(find.text('A name for this handset'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('onboarding-continue')));
     await tester.tap(find.byKey(const Key('onboarding-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a display name.'), findsOneWidget);
@@ -32,14 +38,19 @@ void main() {
     await _quiet([ada, bea]);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('chat-${ProtocolLimits.broadcastChat}')));
+    await tester.tap(
+      find.byKey(const Key('chat-${ProtocolLimits.broadcastChat}')),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('chat-input')), 'lab door');
     await tester.tap(find.byKey(const Key('chat-send')));
     await _quiet([ada, bea]);
     await tester.pumpAndSettle();
     expect(find.text('lab door'), findsOneWidget);
-    expect(bea.messages.where((message) => message.text == 'lab door'), isNotEmpty);
+    expect(
+      bea.messages.where((message) => message.text == 'lab door'),
+      isNotEmpty,
+    );
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -58,7 +69,9 @@ void main() {
     expect(ada.identity!.themeMode, 'dark');
   });
 
-  testWidgets('layouts at 320, 768, 1024, and 1440 do not overflow', (tester) async {
+  testWidgets('layouts at 320, 768, 1024, and 1440 do not overflow', (
+    tester,
+  ) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final network = SimNetwork();
@@ -83,7 +96,11 @@ void main() {
       expect(find.text('Mesh'), findsWidgets, reason: 'mesh at $width');
       await tester.tap(find.byKey(const Key('nav-settings')));
       await tester.pumpAndSettle();
-      expect(find.text('Device id'), findsOneWidget, reason: 'settings at $width');
+      expect(
+        find.text('Device id'),
+        findsOneWidget,
+        reason: 'settings at $width',
+      );
       await tester.tap(find.byKey(const Key('nav-chats')));
       await tester.pumpAndSettle();
     }

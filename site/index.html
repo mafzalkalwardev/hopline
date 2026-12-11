@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hopline — offline mesh chat</title>
+  <meta name="description" content="Hopline is an offline mesh chat. Android phones hop encrypted notes and pictures over Bluetooth and Wi-Fi Direct, with no internet, no SIM, and no server.">
+  <link rel="icon" href="../docs/media/logo.png">
+  <style>
+    @font-face {
+      font-family: Fraunces;
+      src: url("../assets/fonts/Fraunces.ttf") format("truetype");
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Source Sans 3";
+      src: url("../assets/fonts/SourceSans3.ttf") format("truetype");
+      font-display: swap;
+    }
+    :root {
+      --field: #1b3a2f;
+      --amber: #e2a10a;
+      --paper: #f3efe4;
+      --ink: #14201b;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Source Sans 3", "Source Sans Pro", ui-sans-serif, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--field);
+      color: var(--paper);
+      padding: 28px 20px 36px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .mark { width: 72px; height: 72px; }
+    h1, h2 { font-family: Fraunces, "Source Serif 4", ui-serif, serif; font-weight: 560; }
+    h1 { font-size: 2.4rem; line-height: 1.15; margin: 12px 0 8px; }
+    h2 { font-size: 1.5rem; margin: 0 0 8px; }
+    header p { margin: 0; max-width: 38rem; }
+    main { padding: 28px 20px 48px; }
+    .card {
+      background: #fffdf8;
+      border: 1px solid #d9d1c0;
+      border-radius: 16px;
+      padding: 18px 18px 8px;
+      margin: 18px 0;
+    }
+    ul { padding-left: 1.2rem; }
+    li { margin: 0.35rem 0; }
+    a { color: var(--field); }
+    .amber { color: var(--amber); }
+    code { font-size: 0.95em; }
+    footer { padding: 0 20px 40px; color: #3d4a44; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <svg class="mark" viewBox="0 0 128 128" role="img" aria-label="Hopline">
+        <g fill="none" stroke="#E2A10A" stroke-width="7" stroke-linecap="round">
+          <path d="M36 28 V100"/>
+          <path d="M92 28 V100"/>
+          <path d="M36 64 H92"/>
+        </g>
+        <g fill="#F3EFE4" stroke="#1B3A2F" stroke-width="3.5">
+          <circle cx="36" cy="28" r="9"/>
+          <circle cx="36" cy="64" r="9"/>
+          <circle cx="36" cy="100" r="9"/>
+          <circle cx="92" cy="28" r="9"/>
+          <circle cx="92" cy="64" r="9"/>
+          <circle cx="92" cy="100" r="9"/>
+        </g>
+      </svg>
+      <h1>Notes that hop when the uplink is down</h1>
+      <p>Hopline is an offline mesh chat for Android. Phones pass encrypted notes and pictures over Bluetooth and Wi-Fi Direct. No internet, no SIM, and no server.</p>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <section class="card">
+        <h2>On the phone</h2>
+        <ul>
+          <li>Pick a display name. The phone keeps a device id and an X25519 keypair.</li>
+          <li>See peers as direct, relayed, or lost.</li>
+          <li>Send a 1:1 note or a broadcast. A relay stores and forwards with a hop limit.</li>
+          <li>Pictures are resized, encrypted, and sent in small chunks. Tap a thumbnail to open it.</li>
+          <li>Compare a safety number in person. Sending does not wait for that check.</li>
+          <li>Rotate the broadcast key from Settings. Known phones get the new key on the mesh.</li>
+          <li>A notification keeps advertising and relaying when the screen is off. Stop it from the notification or from Settings.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>Install a debug build</h2>
+        <p>Download <code>hopline-debug-apk</code> from the latest green run of <a href="https://github.com/mafzalkalwardev/hopline/actions/workflows/test.yml">the test workflow</a> on <a href="https://github.com/mafzalkalwardev/hopline/pull/1">pull request #1</a>. Unzip it and install:</p>
+        <p><code>adb install -r app-debug.apk</code></p>
+        <p>If Android says the signatures do not match, uninstall the older debug copy once, then install again. Later builds from the shared debug key replace each other.</p>
+        <p>Turn Bluetooth and location on, allow the prompts, and put two or three phones near each other. The first screen is this landing page, then a name for the handset.</p>
+      </section>
+      <section class="card">
+        <h2>Limits</h2>
+        <ul>
+          <li>iOS opens the interface and does not join the Android mesh.</li>
+          <li>Relays can see who a note is for. They cannot read a 1:1 payload.</li>
+          <li>The first key a phone hears for a device id is the key it encrypts to. The safety number is how you notice a mismatch.</li>
+          <li>There is no Signal ratchet. A later copy of the recipient private key can open old 1:1 messages.</li>
+          <li>A picture must fit in 96 KB after resize. Text stays under 2000 characters.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>Muhammad Afzal Kalwar, Air University, Islamabad. Teammate TBD. MIT license. <a href="https://github.com/mafzalkalwardev/hopline">github.com/mafzalkalwardev/hopline</a></p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -28,6 +28,8 @@ Hopline is an offline chat app for students at Air University who still need to 
 - Show chats, a thread, a mesh list, and settings in light and dark Material 3.
 - Ask for the Bluetooth, location, and nearby-device permissions each Android version requires. The nearby Wi-Fi warning applies only on Android 13 and newer.
 - Send a picture from the gallery or the camera. It is resized, encrypted, and hopped in small chunks. See `docs/IMAGES.md`.
+- Compare a safety number with the other person from Mesh or a 1:1 chat. Sending does not wait for that check.
+- Rotate the broadcast key from Settings. Known phones receive the new key on the mesh.
 
 ## Who made it
 
@@ -101,6 +103,7 @@ Debug builds, including the GitHub Actions APK, are signed with the committed de
 4. Open a peer and send a 1:1 note. The sender should move from pending to delivered after the ack comes back. A picture from the gallery or the camera follows the same states. Limits are in `docs/IMAGES.md`.
 5. Open Broadcast and send a line. Phones that have received the wrapped broadcast key should show the text.
 6. For a hop, use a third phone and separate the ends until they are no longer direct, while the middle phone still lists both. The mesh screen shows hop counts from announce paths.
+7. On Mesh, open the safety number for a direct phone and read it against the same screen on the other phone. In Settings, rotate the broadcast key, then send another broadcast.
 
 This README does not claim a range in meters. Nothing here was measured on hardware in this run. Emulators are a poor radio test. The automated mesh is simulated.
 
@@ -117,10 +120,9 @@ This README does not claim a range in meters. Nothing here was measured on hardw
 
 ## Roadmap
 
-- Safety numbers so two people can compare keys in person.
-- Broadcast key rotation.
-- A ratchet, or an explicit decision to stay with static keys.
-- An iOS radio that is documented as a separate mesh.
+The course plan is in this build. Safety numbers are on Mesh and in a 1:1 chat. Settings rotates the broadcast key. Keys stay static X25519, with no ratchet, as recorded in `docs/adr/0002-static-keys.md`. iOS opens the UI and does not join this mesh (`docs/IOS.md`). A Play listing and an Apple radio that could talk to these Android phones are under Paid later in `MEMORY.md`.
+
+The install page is [`site/index.html`](site/index.html).
 
 ## Project discovery
 
@@ -130,7 +132,7 @@ Hopline is an offline chat app for students at Air University who still need to 
 
 ### What can Hopline do?
 
-Hopline stores a display name, device id, and X25519 keypair on the phone, lists peers as direct, relayed, or lost, and carries 1:1 chats plus one broadcast channel, including pictures within the size cap in `docs/IMAGES.md`. Messages are stored and forwarded with a hop limit, duplicate ids are shown once, and a unicast gets an acknowledgement when the path can carry it. Payloads use X25519 and AES-GCM. Chats and the outbox live in SQLite. The interface is Material 3, with light and dark themes. A foreground notification can keep the Android mesh advertising while the screen is off.
+Hopline stores a display name, device id, and X25519 keypair on the phone, lists peers as direct, relayed, or lost, and carries 1:1 chats plus one broadcast channel, including pictures within the size cap in `docs/IMAGES.md`. A safety number lets two people compare keys in person. Settings can rotate the broadcast key. Messages are stored and forwarded with a hop limit, duplicate ids are shown once, and a unicast gets an acknowledgement when the path can carry it. Payloads use X25519 and AES-GCM. Chats and the outbox live in SQLite. The interface is Material 3, with light and dark themes. A foreground notification can keep the Android mesh advertising while the screen is off.
 
 ### Who is Hopline for?
 
