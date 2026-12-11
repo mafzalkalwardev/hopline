@@ -1,0 +1,15 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+
+# Release keystores stay out of git. debug.keystore is a public debug
+# key so CI APKs can install over each other. It is not a release key.
+key.properties
+**/*.keystore
+!debug.keystore
+**/*.jks

@@ -1,0 +1,16 @@
+flowchart TD
+  userSend[UserSendsText] --> controller[MeshController]
+  controller --> crypto[HoplineCrypto]
+  crypto --> router[MeshRouter]
+  router --> store[MessageStore]
+  router --> transport[MeshTransport]
+  transport --> neighbor[NeighborPhone]
+  neighbor --> relay[RelayRouter]
+  relay --> destRouter[DestinationRouter]
+  destRouter --> destCrypto[DecryptPayload]
+  destCrypto --> destStore[DestinationStore]
+  destStore --> destUi[ChatScreen]
+  destRouter --> ack[AckEnvelope]
+  ack --> backRelay[RelayRouter]
+  backRelay --> router
+  router --> store
